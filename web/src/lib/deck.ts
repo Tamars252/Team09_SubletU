@@ -139,3 +139,15 @@ export function coverPhoto(listing: Pick<Listing, "photos">): string | null {
   const first = [...listing.photos].sort((a, b) => a.sortOrder - b.sortOrder)[0];
   return first?.fileUrl ?? null;
 }
+
+/** How far a touch must travel sideways before it counts as a horizontal drag. */
+export const HORIZONTAL_INTENT_PX = 8;
+
+/**
+ * TM09-123: whether a touch has turned into a sideways drag. The card cancels
+ * the browser's default for these moves — on iPhone that default is the
+ * back-navigation swipe — and leaves vertical moves alone so the page can scroll.
+ */
+export function isHorizontalDrag(dx: number, dy: number): boolean {
+  return Math.abs(dx) > HORIZONTAL_INTENT_PX && Math.abs(dx) > Math.abs(dy);
+}
