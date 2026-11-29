@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError, api } from "../api/client.ts";
+import { api } from "../api/client.ts";
+import { describeApiError } from "../lib/apiError.ts";
 import type { Listing } from "../api/types.ts";
 import { EMPTY_FILTERS, activeFilterCount } from "../api/types.ts";
 import { useShell } from "../components/AppShell.tsx";
@@ -38,7 +39,7 @@ export function Browse() {
       } catch (err) {
         setLoad({
           kind: "error",
-          message: err instanceof ApiError ? err.message : "Something went wrong.",
+          message: describeApiError(err, "Something went wrong."),
         });
       }
     },
@@ -66,7 +67,7 @@ export function Browse() {
     } catch (err) {
       // Put the card back so the decision isn't silently lost.
       setCards((current) => [top, ...withoutListing(current, id)]);
-      setNotice(err instanceof ApiError ? err.message : "That swipe didn't go through. Try again.");
+      setNotice(describeApiError(err, "That swipe didn't go through. Try again."));
     } finally {
       inFlight.current.delete(id);
     }
@@ -87,7 +88,7 @@ export function Browse() {
         setNotice(res.message ?? "Nothing to undo");
       }
     } catch (err) {
-      setNotice(err instanceof ApiError ? err.message : "Couldn't undo that swipe.");
+      setNotice(describeApiError(err, "Couldn't undo that swipe."));
     }
   }
 
@@ -99,7 +100,7 @@ export function Browse() {
     } catch (err) {
       setLoad({
         kind: "error",
-        message: err instanceof ApiError ? err.message : "Couldn't reset browsing.",
+        message: describeApiError(err, "Couldn't reset browsing."),
       });
     }
   }
