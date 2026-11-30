@@ -8,6 +8,7 @@ export const REGISTER_PATH = "/register";
 export const HOME_PATH = "/";
 export const SAVED_PATH = "/saved";
 export const POST_PATH = "/post";
+export const MAP_PATH = "/map";
 export const VERIFY_PATH = "/verify";
 
 export type GuardState = {
