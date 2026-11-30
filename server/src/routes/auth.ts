@@ -1,12 +1,25 @@
 import { Router } from "express";
 import { db, nowIso } from "../db.ts";
+import { sendMail } from "../lib/mailer.ts";
+import {
+  CODE_LENGTH,
+  MAX_ATTEMPTS,
+  RESEND_COOLDOWN_MS,
+  checkCode,
+  isSchoolEmail,
+  issueCode,
+  resendWaitSeconds,
+  verificationEmail,
+} from "../lib/verification.ts";
 import { hashPassword, issueToken, newId, verifyPassword } from "../lib/crypto.ts";
 import {
+  HttpError,
   asyncHandler,
   badRequest,
   conflict,
   optionalString,
   requireString,
+  tooManyRequests,
   unauthorized,
 } from "../lib/http.ts";
 import { emailKey, rateLimit } from "../lib/rateLimit.ts";
@@ -31,6 +44,30 @@ const passwordLimiter = rateLimit({
   windowMs: 15 * 60_000,
   keyFor: (req) => req.user?.id ?? req.ip ?? "unknown",
 });
+// TM09-138: the guess cap on each code is the real defence; these keep a
+// signed-in account from hammering the endpoints around it.
+const verifyLimiter = rateLimit({
+  limit: 10,
+  windowMs: 15 * 60_000,
+  keyFor: (req) => req.user?.id ?? req.ip ?? "unknown",
+});
+const resendLimiter = rateLimit({
+  limit: 5,
+  windowMs: 60 * 60_000,
+  keyFor: (req) => req.user?.id ?? req.ip ?? "unknown",
+});
+
+/** Emails a fresh code. Returns false rather than throwing when delivery fails. */
+async function emailCode(userId: string, email: string): Promise<boolean> {
+  const mail = verificationEmail(issueCode(userId));
+  try {
+    await sendMail({ to: email, ...mail });
+    return true;
+  } catch (err) {
+    console.error("[verify] could not send the verification email:", err);
+    return false;
+  }
+}
 
 authRouter.post(
   "/register",
@@ -50,8 +87,10 @@ authRouter.post(
 
     const id = newId("usr");
     const createdAt = nowIso();
-    // A .edu address is treated as a verified student account.
-    const verified = /\.edu$/.test(email.split("@")[1] ?? "") ? 1 : 0;
+    // TM09-138: nobody starts verified. A .edu address earns it by entering
+    // the code emailed to it (POST /verify); until then they can browse and
+    // save, but not post or message.
+    const verified = 0;
 
     db.prepare(
       `INSERT INTO users (id, email, name, password_hash, university, bio,
@@ -63,7 +102,80 @@ authRouter.post(
     settings.payload.university = university;
     settings.storeData();
 
-    res.status(201).json({ token: issueToken(id, email, 0), user: loadUserById(id) });
+    const schoolEmail = isSchoolEmail(email);
+    const emailSent = schoolEmail ? await emailCode(id, email) : false;
+
+    res.status(201).json({
+      token: issueToken(id, email, 0),
+      user: loadUserById(id),
+      verification: { required: true, schoolEmail, emailSent },
+    });
+  }),
+);
+
+/* ------------------------------------------------------- email verification */
+
+authRouter.post(
+  "/verify",
+  requireAuth,
+  verifyLimiter,
+  asyncHandler(async (req, res) => {
+    const user = currentUser(req);
+    if (user.verified) {
+      res.json({ ok: true, user });
+      return;
+    }
+
+    const body = req.body as Record<string, unknown>;
+    const code = requireString(body, "code", { min: 1, max: 20 }).replace(/\s+/g, "");
+    if (!new RegExp(`^\\d{${CODE_LENGTH}}$`).test(code)) {
+      throw badRequest(`Enter the ${CODE_LENGTH}-digit code from your email`);
+    }
+
+    const result = checkCode(user.id, code);
+    switch (result.kind) {
+      case "ok":
+        res.json({ ok: true, user: loadUserById(user.id) });
+        return;
+      case "wrong":
+        throw new HttpError(400, `That code isn't right. ${result.attemptsLeft} ${result.attemptsLeft === 1 ? "try" : "tries"} left.`, {
+          code: "code_wrong",
+          attemptsLeft: result.attemptsLeft,
+        });
+      case "locked":
+        throw new HttpError(400, `Too many wrong codes. Send a new code to try again.`, {
+          code: "code_locked",
+          maxAttempts: MAX_ATTEMPTS,
+        });
+      case "expired":
+        throw new HttpError(400, "That code has expired. Send a new one.", { code: "code_expired" });
+      case "none":
+        throw new HttpError(400, "No code has been sent yet. Send one first.", { code: "code_none" });
+    }
+  }),
+);
+
+authRouter.post(
+  "/verify/resend",
+  requireAuth,
+  resendLimiter,
+  asyncHandler(async (req, res) => {
+    const user = currentUser(req);
+    if (user.verified) throw badRequest("Your email is already verified");
+    if (!isSchoolEmail(user.email)) {
+      throw badRequest("Only school (.edu) email addresses can be verified");
+    }
+
+    const wait = resendWaitSeconds(user.id);
+    if (wait > 0) throw tooManyRequests("Wait a moment before asking for another code", wait);
+
+    if (!(await emailCode(user.id, user.email))) {
+      // 500, not 502/503: the web app reads those as "server unreachable".
+      throw new HttpError(500, "We couldn't send the email right now. Try again shortly.", {
+        code: "email_failed",
+      });
+    }
+    res.json({ ok: true, retryAfterSeconds: RESEND_COOLDOWN_MS / 1000 });
   }),
 );
 

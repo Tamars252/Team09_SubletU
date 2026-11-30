@@ -182,6 +182,18 @@ function ensureColumn(table: string, column: string, ddl: string): void {
 
 ensureColumn("users", "token_version", "INTEGER NOT NULL DEFAULT 0");
 
+// TM09-138: at most one live verification code per account. Only a keyed hash
+// of the code is stored (see lib/verification.ts).
+db.exec(`
+CREATE TABLE IF NOT EXISTS email_verifications (
+  user_id     TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  code_hash   TEXT NOT NULL,
+  expires_at  TEXT NOT NULL,
+  attempts    INTEGER NOT NULL DEFAULT 0,
+  sent_at     TEXT NOT NULL
+);
+`);
+
 /** `?, ?, ?` for an IN clause of n values. */
 export function placeholders(n: number): string {
   return new Array(n).fill("?").join(", ");

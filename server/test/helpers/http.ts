@@ -44,14 +44,19 @@ export function startTestServer(): Promise<TestServer> {
 }
 
 /** A user row plus a bearer token for it. */
-export function seedUser(name = "Test Host"): { id: string; token: string } {
+export function seedUser(
+  name = "Test Host",
+  opts: { verified?: boolean; email?: string } = {},
+): { id: string; token: string; email: string } {
   const id = newId("usr");
-  const email = `${id}@syr.edu`;
+  const email = opts.email ?? `${id}@syr.edu`;
+  // Verified by default: posting and messaging need a verified account
+  // (TM09-138), and most tests are about something else.
   db.prepare(
-    `INSERT INTO users (id, email, name, password_hash, created_at)
-     VALUES (?, ?, ?, 'x', ?)`,
-  ).run(id, email, name, nowIso());
-  return { id, token: issueToken(id, email, 0) };
+    `INSERT INTO users (id, email, name, password_hash, verified, created_at)
+     VALUES (?, ?, ?, 'x', ?, ?)`,
+  ).run(id, email, name, opts.verified === false ? 0 : 1, nowIso());
+  return { id, token: issueToken(id, email, 0), email };
 }
 
 /** An active listing owned by `ownerId`, with no photos. */

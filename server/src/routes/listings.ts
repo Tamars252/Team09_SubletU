@@ -20,7 +20,7 @@ import {
   requireString,
   toBool,
 } from "../lib/http.ts";
-import { currentUser, requireAuth } from "../middleware/auth.ts";
+import { currentUser, requireAuth, requireVerified } from "../middleware/auth.ts";
 
 export const listingsRouter = Router();
 
@@ -296,6 +296,7 @@ listingsRouter.get(
 listingsRouter.post(
   "/",
   requireAuth,
+  requireVerified,
   asyncHandler(async (req, res) => {
     const user = currentUser(req);
     const input = readListingBody(req.body as Record<string, unknown>);
@@ -363,6 +364,7 @@ function photoRejection(err: unknown): HttpError {
 listingsRouter.post(
   "/:id/photos",
   requireAuth,
+  requireVerified,
   asyncHandler(async (req, res) => {
     const user = currentUser(req);
     const listing = ListingData.retrieveById(req.params.id);
