@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ApiError, api } from "../api/client.ts";
+import { api } from "../api/client.ts";
+import { describeApiError } from "../lib/apiError.ts";
 import { HOME_PATH } from "../auth/guard.ts";
 import { IconX } from "../components/Icons.tsx";
 import {
@@ -48,7 +49,7 @@ export function Saved() {
         if (stale) return;
         setState({
           kind: "error",
-          message: err instanceof ApiError ? err.message : "Something went wrong.",
+          message: describeApiError(err, "Something went wrong."),
         });
       });
     return () => {
@@ -80,9 +81,7 @@ export function Saved() {
           : current,
       );
       setUnsaveError(
-        err instanceof ApiError
-          ? err.message
-          : "Couldn't remove that listing. It is still saved.",
+        describeApiError(err, "Couldn't remove that listing. It is still saved."),
       );
     }
   }

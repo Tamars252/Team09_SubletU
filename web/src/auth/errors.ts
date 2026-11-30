@@ -7,6 +7,8 @@
  * and a real `ApiError` satisfies it.
  */
 
+import { OFFLINE_MESSAGE } from "../lib/apiError.ts";
+
 export type ApiErrorLike = {
   status: number;
   message: string;
@@ -70,7 +72,7 @@ export function mapAuthError(err: unknown, mode: AuthMode): MappedError {
     // The client turns a fetch that never got a reply into status 0.
     case 0:
       return {
-        formMessage: "Can't reach the server. Check your connection and try again.",
+        formMessage: OFFLINE_MESSAGE,
         fieldErrors,
       };
 

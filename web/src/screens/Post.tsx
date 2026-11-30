@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { ApiError, api } from "../api/client.ts";
+import { describeApiError } from "../lib/apiError.ts";
 import type { Listing } from "../api/types.ts";
 import { HOME_PATH } from "../auth/guard.ts";
 import { useShell } from "../components/AppShell.tsx";
@@ -116,11 +117,11 @@ export function Post() {
       const { listing } = await api.createListing(draftToBody(draft, photos.map((p) => p.dataUrl)));
       setSubmit({ kind: "done", listing });
     } catch (err) {
-      if (err instanceof ApiError) {
-        setSubmit({ kind: "error", message: err.message, problems: err.problems });
-      } else {
-        setSubmit({ kind: "error", message: "Something went wrong. Try again.", problems: [] });
-      }
+      setSubmit({
+        kind: "error",
+        message: describeApiError(err, "Something went wrong. Try again."),
+        problems: err instanceof ApiError ? err.problems : [],
+      });
     }
   }
 
