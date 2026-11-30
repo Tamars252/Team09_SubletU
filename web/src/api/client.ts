@@ -127,6 +127,14 @@ export const api = {
     return request<{ token: string; user: User }>("/auth/login", { method: "POST", body });
   },
 
+  ssoConfig() {
+    return request<{ enabled: boolean; devMode: boolean; allowedDomains: string[] }>("/auth/sso/config");
+  },
+
+  ssoExchange(code: string) {
+    return request<{ token: string; user: User }>("/auth/sso/exchange", { method: "POST", body: { code } });
+  },
+
   me() {
     return request<{ user: User }>("/auth/me");
   },

@@ -27,6 +27,8 @@ export type AuthValue = {
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (input: RegisterInput) => Promise<void>;
+  /** Finishes a Microsoft sign-in by redeeming the one-time code from the redirect. */
+  completeSso: (code: string) => Promise<void>;
   logout: () => void;
   refresh: () => Promise<void>;
 };
@@ -92,6 +94,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(me);
   }, []);
 
+  const completeSso = useCallback(async (code: string) => {
+    const { token: next, user: me } = await api.ssoExchange(code);
+    setToken(next);
+    setUser(me);
+  }, []);
+
   const logout = useCallback(() => {
     setToken(null);
     setUser(null);
@@ -103,8 +111,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AuthValue>(
-    () => ({ user, token, loading, login, register, logout, refresh }),
-    [user, token, loading, login, register, logout, refresh],
+    () => ({ user, token, loading, login, register, completeSso, logout, refresh }),
+    [user, token, loading, login, register, completeSso, logout, refresh],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

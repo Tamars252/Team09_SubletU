@@ -1,6 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { api } from "../api/client.ts";
+import { MicrosoftMark } from "../components/Icons.tsx";
+import { ssoErrorMessage, ssoStartUrl } from "../auth/sso.ts";
 import { AuthLayout } from "../components/AuthLayout.tsx";
 import { PasswordField } from "../components/PasswordField.tsx";
 import { TextField } from "../components/TextField.tsx";
@@ -20,6 +23,14 @@ export function SignIn() {
   const [errors, setErrors] = useState<FieldErrors<LoginField>>({});
   const [formMessage, setFormMessage] = useState<string | undefined>();
   const [pending, setPending] = useState(false);
+  const [params] = useSearchParams();
+  const ssoError = ssoErrorMessage(params.get("sso_error"));
+  const [sso, setSso] = useState<{ enabled: boolean; devMode: boolean } | null>(null);
+
+  useEffect(() => {
+    // The button is an extra, so a failed lookup just leaves it out.
+    api.ssoConfig().then(setSso).catch(() => setSso(null));
+  }, []);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -47,6 +58,30 @@ export function SignIn() {
     <AuthLayout>
       {/* noValidate so our messages are shown instead of the browser's, which
           cannot be styled and vanish on the next keystroke. */}
+      {sso?.enabled && (
+        <>
+          {ssoError && (
+            <div className="banner error" role="alert">
+              {ssoError}
+            </div>
+          )}
+          {sso.devMode && (
+            <p className="auth-dev-flag" role="note">
+              Development mode: Microsoft is skipped. Enter a @syr.edu address below, then use the button.
+            </p>
+          )}
+          {/* A plain link: the flow is a full-page redirect to Microsoft and back. */}
+          <a
+            className="btn-sso"
+            href={ssoStartUrl(sso.devMode ? email : undefined)}
+          >
+            <MicrosoftMark />
+            Sign in with Microsoft
+          </a>
+          <div className="auth-divider">or use a password</div>
+        </>
+      )}
+
       <form onSubmit={onSubmit} noValidate>
         {formMessage && (
           <div className="banner error" role="alert">
