@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { db } from "../db.ts";
-import { unauthorized } from "../lib/http.ts";
+import { HttpError, unauthorized } from "../lib/http.ts";
 import { verifyToken } from "../lib/crypto.ts";
 
 export type AuthUser = {
@@ -98,6 +98,23 @@ export function attachUser(req: Request, _res: Response, next: NextFunction): vo
 export function requireAuth(req: Request, _res: Response, next: NextFunction): void {
   if (!req.user) {
     next(unauthorized());
+    return;
+  }
+  next();
+}
+
+/**
+ * TM09-138: posting and messaging are for verified students only. Runs behind
+ * requireAuth. The `code` lets the web app send the person to the verify
+ * screen instead of showing a bare error.
+ */
+export function requireVerified(req: Request, _res: Response, next: NextFunction): void {
+  if (!req.user) {
+    next(unauthorized());
+    return;
+  }
+  if (!req.user.verified) {
+    next(new HttpError(403, "Verify your school email to post and message.", { code: "email_not_verified" }));
     return;
   }
   next();
