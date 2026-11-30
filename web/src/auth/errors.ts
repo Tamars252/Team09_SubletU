@@ -55,7 +55,7 @@ function retryAfterSeconds(err: ApiErrorLike): number | undefined {
   return typeof raw === "number" && Number.isFinite(raw) ? raw : undefined;
 }
 
-function describeWait(seconds: number | undefined): string {
+export function describeWait(seconds: number | undefined): string {
   if (seconds === undefined) return "Too many attempts. Try again shortly.";
   if (seconds < 90) return `Too many attempts. Try again in ${Math.ceil(seconds)} seconds.`;
   return `Too many attempts. Try again in ${Math.ceil(seconds / 60)} minutes.`;

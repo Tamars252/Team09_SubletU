@@ -8,7 +8,8 @@ type Props = {
   type?: "text" | "email";
   autoComplete?: HTMLInputAutoCompleteAttribute;
   error?: string;
-  inputMode?: "text" | "email";
+  inputMode?: "text" | "email" | "numeric";
+  maxLength?: number;
   autoFocus?: boolean;
 };
 
@@ -21,6 +22,7 @@ export function TextField({
   autoComplete,
   error,
   inputMode,
+  maxLength,
   autoFocus,
 }: Props) {
   const id = useId();
@@ -36,6 +38,7 @@ export function TextField({
         className="input"
         type={type}
         inputMode={inputMode}
+        maxLength={maxLength}
         autoComplete={autoComplete}
         autoFocus={autoFocus}
         value={value}

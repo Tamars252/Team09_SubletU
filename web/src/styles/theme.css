@@ -1958,3 +1958,12 @@ input[type="range"]::-webkit-slider-thumb {
     font-size: 24px;
   }
 }
+
+/* TM09-138: the one-time code field reads as a code, not a sentence. */
+.field input[inputmode="numeric"] {
+  text-align: center;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: 0.4em;
+  font-variant-numeric: tabular-nums;
+}

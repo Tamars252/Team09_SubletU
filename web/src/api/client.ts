@@ -131,6 +131,18 @@ export const api = {
     return request<{ user: User }>("/auth/me");
   },
 
+  /** TM09-138: confirm the school email with the six-digit code that was emailed. */
+  verifyEmail(code: string) {
+    return request<{ ok: boolean; user: User }>("/auth/verify", { method: "POST", body: { code } });
+  },
+
+  /** TM09-138: email a fresh code. The server makes people wait a minute between sends. */
+  resendVerification() {
+    return request<{ ok: boolean; retryAfterSeconds: number }>("/auth/verify/resend", {
+      method: "POST",
+    });
+  },
+
   updateProfile(body: { name?: string; bio?: string; university?: string }) {
     return request<{ user: User }>("/auth/me", { method: "PATCH", body });
   },
