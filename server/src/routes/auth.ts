@@ -217,9 +217,23 @@ authRouter.patch(
   asyncHandler(async (req, res) => {
     const user = currentUser(req);
     const body = req.body as Record<string, unknown>;
-    const name = optionalString(body, "name", user.name, 80);
-    const bio = optionalString(body, "bio", user.bio, 600);
-    const university = optionalString(body, "university", user.university, 120);
+    // A field that is sent is checked the way registration checks it, so a
+    // PATCH cannot leave an account with a blank name or university that
+    // POST /register would have refused. A field that is not sent is kept.
+    const name =
+      body.name === undefined ? user.name : requireString(body, "name", { min: 2, max: 80 });
+    const university =
+      body.university === undefined
+        ? user.university
+        : requireString(body, "university", { min: 2, max: 120 });
+    // The bio is optional, so "" or null clears it. optionalString() alone
+    // reads "" as "keep the old one", which made a bio impossible to remove.
+    const bio =
+      body.bio === undefined
+        ? user.bio
+        : body.bio === null || body.bio === ""
+          ? ""
+          : optionalString(body, "bio", "", 600);
 
     db.prepare(
       "UPDATE users SET name = ?, bio = ?, university = ?, avatar_initials = ? WHERE id = ?",
@@ -242,8 +256,11 @@ authRouter.post(
     const row = db.prepare("SELECT password_hash FROM users WHERE id = ?").get(user.id) as
       | { password_hash: string }
       | undefined;
+    // 400, not 401. The session is fine; only the form field is wrong. The web
+    // client treats any 401 as "signed out" and drops the token, so a typo
+    // here would otherwise sign the person out of the app.
     if (!row || !verifyPassword(current, row.password_hash)) {
-      throw unauthorized("Current password is incorrect");
+      throw badRequest("Current password is incorrect");
     }
 
     // Bumping token_version invalidates every token issued so far, so a

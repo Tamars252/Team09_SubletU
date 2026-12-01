@@ -192,9 +192,12 @@ be used to discover which addresses have accounts (NFR-1.2).
 { "name": "Maya Okafor", "bio": "BME '27", "university": "Syracuse University" }
 ```
 
-All fields optional; omitted fields keep their value. Email is not editable.
+All fields optional; omitted fields keep their value. A field that is sent is checked
+like registration: `name` 2–80 characters, `university` 2–120. `bio` (up to 600) can be
+cleared with `""` or `null`. Email, `verified` and ratings are not editable here and are
+ignored if sent.
 
-**`200`** → `{ "user": User }`
+**`200`** → `{ "user": User }` · **`400`** a field fails its check
 
 ### `POST /auth/password` · auth required
 
@@ -204,7 +207,11 @@ All fields optional; omitted fields keep their value. Email is not editable.
 
 `newPassword` 8–200.
 
-**`200`** → `{ "ok": true, "token": "…" }` · **`401`** current password wrong
+**`200`** → `{ "ok": true, "token": "…" }` · **`400`** current password wrong, or
+`newPassword` too short · **`401`** no or bad token
+
+A wrong current password is a `400`, not a `401`: the session is valid, and clients sign
+out on `401`.
 
 Changing the password invalidates every token issued before the change, so other
 devices are signed out. The fresh token in the response keeps the calling client
