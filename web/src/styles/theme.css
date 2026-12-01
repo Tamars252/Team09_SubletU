@@ -130,6 +130,19 @@ a {
   overflow: hidden;
 }
 
+/*
+ * TM09-126: while the on-screen keyboard is open, lift the whole screen by the
+ * height it covers so the composer sits just above it. The tab bar would only
+ * fill the space between them, so it steps aside until the keyboard closes.
+ */
+html[data-keyboard="open"] .app {
+  padding-bottom: var(--keyboard-inset, 0px);
+}
+
+html[data-keyboard="open"] .app > .nav {
+  display: none;
+}
+
 /* ----------------------------------------------------------------- header */
 
 .header {

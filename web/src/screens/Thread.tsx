@@ -14,6 +14,7 @@ import {
   isSendShortcut,
   otherPartyName,
 } from "../lib/messages.ts";
+import { watchKeyboardInset } from "../lib/keyboard.ts";
 
 type State =
   | { kind: "loading" }
@@ -36,6 +37,7 @@ export function Thread() {
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  const composer = useRef<HTMLFormElement>(null);
 
   const load = useCallback(() => {
     let stale = false;
@@ -76,6 +78,51 @@ export function Thread() {
     const el = scroller.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [messageCount]);
+
+  // TM09-126: the keyboard does not shrink the page on phones, so it used to
+  // sit on top of the composer. Tell the layout how much of the bottom it
+  // covers (CSS lifts the screen by that much), and keep the composer and the
+  // newest message in view while it opens and closes.
+  const ready = state.kind === "ok";
+  useEffect(() => {
+    if (!ready) return;
+    const root = document.documentElement;
+    const showComposer = () => {
+      const el = scroller.current;
+      if (el) el.scrollTop = el.scrollHeight;
+      composer.current?.scrollIntoView({ block: "end" });
+    };
+
+    // Opening the thread brings the composer into view (TM09-126 AC1).
+    showComposer();
+
+    const stop = watchKeyboardInset(
+      window.visualViewport,
+      () => window.innerHeight,
+      (inset) => {
+        if (inset > 0) {
+          root.style.setProperty("--keyboard-inset", `${inset}px`);
+          root.dataset.keyboard = "open";
+        } else {
+          root.style.removeProperty("--keyboard-inset");
+          delete root.dataset.keyboard;
+        }
+        // After the layout has caught up with the new inset.
+        requestAnimationFrame(showComposer);
+      },
+    );
+    return () => {
+      stop();
+      root.style.removeProperty("--keyboard-inset");
+      delete root.dataset.keyboard;
+    };
+  }, [ready]);
+
+  // Browsers without a visual viewport never report the keyboard, so on focus
+  // bring the composer up once the keyboard has had time to animate in.
+  function onComposerFocus() {
+    window.setTimeout(() => composer.current?.scrollIntoView({ block: "end" }), 300);
+  }
 
   async function send() {
     if (state.kind !== "ok" || sending || !canSend(draft)) return;
@@ -184,7 +231,7 @@ export function Thread() {
             </div>
           )}
 
-          <form className="chat-compose" onSubmit={onSubmit}>
+          <form className="chat-compose" ref={composer} onSubmit={onSubmit}>
             <label className="sr-only" htmlFor="chat-draft">
               Message {name}
             </label>
@@ -196,6 +243,7 @@ export function Thread() {
               placeholder="Write a message"
               onChange={(event) => setDraft(event.target.value)}
               onKeyDown={onKeyDown}
+              onFocus={onComposerFocus}
             />
             <button
               type="submit"
