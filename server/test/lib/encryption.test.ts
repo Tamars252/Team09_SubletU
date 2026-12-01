@@ -125,16 +125,25 @@ describe("decryptJson rejects malformed input", () => {
   });
 
   /**
-   * Documents today's behaviour, not a rule we endorse: split(".") is
-   * destructured into three names, so anything after the third dot is dropped
-   * and the blob still decrypts. GCM still authenticates the parts that are
-   * used, so this is leniency rather than a forgery path — but a caller
-   * checking "is this a well-formed settings blob" cannot rely on decryptJson
-   * to say no. Listed in docs/testing/domain-unit-tests.md.
+   * A settings blob is exactly three base64url parts. Anything after the third
+   * dot makes it malformed, so decryptJson refuses it outright rather than
+   * decrypting the prefix and dropping the rest — which is what lets a caller
+   * use decryptJson to answer "is this a well-formed settings blob".
    */
-  it("ignores extra trailing parts instead of rejecting them", () => {
+  it("returns null when there are extra trailing parts", () => {
     const blob = encryptJson({ a: 1 });
-    assert.deepStrictEqual(decryptJson<unknown>(`${blob}.extra`), { a: 1 });
-    assert.deepStrictEqual(decryptJson<unknown>(`${blob}.extra.and.more`), { a: 1 });
+    assert.equal(decryptJson(`${blob}.extra`), null);
+    assert.equal(decryptJson(`${blob}.extra.and.more`), null);
+  });
+
+  /**
+   * The other half of the same length check. Without the fixed TAG_BYTES,
+   * Node compares only as many tag bytes as it is given, so a blob with its
+   * tag cut short still authenticated — at 1 in 2^64 here rather than 2^128.
+   */
+  it("returns null for a truncated authentication tag", () => {
+    const [iv, tag, data] = parts(encryptJson({ a: 1 }));
+    const short = Buffer.from(tag, "base64url").subarray(0, 8).toString("base64url");
+    assert.equal(decryptJson([iv, short, data].join(".")), null);
   });
 });
