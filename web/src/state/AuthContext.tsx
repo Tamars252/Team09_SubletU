@@ -31,6 +31,8 @@ export type AuthValue = {
   completeSso: (code: string) => Promise<void>;
   logout: () => void;
   refresh: () => Promise<void>;
+  /** TM09-135: sets a new password from an emailed link and signs in with it. */
+  resetPassword: (token: string, newPassword: string) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthValue | null>(null);
@@ -100,6 +102,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(me);
   }, []);
 
+  const resetPassword = useCallback(async (resetToken: string, newPassword: string) => {
+    const { token: next, user: me } = await api.resetPassword(resetToken, newPassword);
+    setToken(next);
+    setUser(me);
+  }, []);
+
   const logout = useCallback(() => {
     setToken(null);
     setUser(null);
@@ -111,8 +119,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AuthValue>(
-    () => ({ user, token, loading, login, register, completeSso, logout, refresh }),
-    [user, token, loading, login, register, completeSso, logout, refresh],
+    () => ({ user, token, loading, login, register, completeSso, logout, refresh, resetPassword }),
+    [user, token, loading, login, register, completeSso, logout, refresh, resetPassword],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

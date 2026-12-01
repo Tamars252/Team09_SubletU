@@ -43,14 +43,16 @@ describe("validateEmail", () => {
 });
 
 describe("validateNewPassword", () => {
+  // TM09-135: 15 characters, NIST SP 800-63B-4's minimum for a single factor.
   it(`accepts exactly ${MIN_PASSWORD} characters, the server's minimum`, () => {
-    assert.equal(validateNewPassword("a".repeat(MIN_PASSWORD)), undefined);
+    assert.equal(MIN_PASSWORD, 15);
+    assert.equal(validateNewPassword("tangerine kayak"), undefined);
   });
 
-  it(`rejects ${MIN_PASSWORD - 1} characters`, () => {
+  it(`rejects ${MIN_PASSWORD - 1} characters, and says how to fix it`, () => {
     assert.equal(
-      validateNewPassword("a".repeat(MIN_PASSWORD - 1)),
-      `Password must be at least ${MIN_PASSWORD} characters.`,
+      validateNewPassword("tangerine kaya"),
+      `Use at least ${MIN_PASSWORD} characters. A few unrelated words are long and easy to remember.`,
     );
   });
 
@@ -93,7 +95,7 @@ describe("validateLogin", () => {
     assert.equal(hasErrors(errors), true);
   });
 
-  it("does not impose the 8-character minimum on sign-in", () => {
+  it("does not impose the password policy on sign-in", () => {
     // The login route accepts `min: 1`. An account made before the rule existed
     // must still be able to sign in, so the form must not invent a block here.
     const errors = validateLogin({ email: "demo@syr.edu", password: "short" });
@@ -105,8 +107,8 @@ describe("validateRegister", () => {
   const good = {
     name: "Maya O.",
     email: "maya@syr.edu",
-    password: "sublet1234",
-    confirm: "sublet1234",
+    password: "violet harbor ninety two",
+    confirm: "violet harbor ninety two",
   };
 
   it("passes a complete form", () => {
@@ -127,7 +129,7 @@ describe("validateRegister", () => {
     // One typo should read as one problem, not two.
     const errors = validateRegister({ ...good, password: "short", confirm: "" });
     assert.deepEqual(errors, {
-      password: `Password must be at least ${MIN_PASSWORD} characters.`,
+      password: `Use at least ${MIN_PASSWORD} characters. A few unrelated words are long and easy to remember.`,
     });
   });
 

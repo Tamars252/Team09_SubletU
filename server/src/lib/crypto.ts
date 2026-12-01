@@ -11,9 +11,15 @@ export function newId(prefix: string): string {
 
 const SCRYPT_KEYLEN = 64;
 
+/**
+ * Passwords are NFC-normalised before hashing (TM09-135, NIST SP 800-63B-4),
+ * so "café" typed as one character or as "e" plus an accent is the same
+ * password. For plain ASCII, which is nearly every existing password, NFC
+ * changes nothing.
+ */
 export function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16);
-  const key = crypto.scryptSync(password, salt, SCRYPT_KEYLEN);
+  const key = crypto.scryptSync(password.normalize("NFC"), salt, SCRYPT_KEYLEN);
   return `scrypt$${salt.toString("base64url")}$${key.toString("base64url")}`;
 }
 
@@ -22,8 +28,13 @@ export function verifyPassword(password: string, stored: string): boolean {
   if (scheme !== "scrypt" || !saltB64 || !keyB64) return false;
   const salt = Buffer.from(saltB64, "base64url");
   const expected = Buffer.from(keyB64, "base64url");
-  const actual = crypto.scryptSync(password, salt, expected.length);
-  return crypto.timingSafeEqual(expected, actual);
+  const matches = (candidate: string) =>
+    crypto.timingSafeEqual(expected, crypto.scryptSync(candidate, salt, expected.length));
+  const normalized = password.normalize("NFC");
+  if (matches(normalized)) return true;
+  // A hash written before normalisation was made from the password exactly as
+  // typed. Only differs for non-ASCII input in decomposed form.
+  return normalized !== password && matches(password);
 }
 
 /* ------------------------------------------------------------------- jwt */

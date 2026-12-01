@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
-import { MIN_PASSWORD } from "../auth/validation.ts";
+import { METER_HINT, passwordMeter } from "../auth/passwordMeter.ts";
+import type { PasswordContext } from "../auth/passwordPolicy.ts";
 
 type Props = {
   label: string;
@@ -7,37 +8,11 @@ type Props = {
   onChange: (next: string) => void;
   autoComplete: "current-password" | "new-password";
   error?: string;
+  /** Shows the meter (TM09-135): length-based, from the same policy the server applies. */
   showStrength?: boolean;
-  minLength?: number;
+  /** The account's name and email, so the meter can flag a password built from them. */
+  context?: PasswordContext;
 };
-
-/**
- * Scores a password for the meter only. The server is the authority on whether
- * a password is acceptable — this is feedback while typing, not a gate, and it
- * deliberately rewards length over punctuation the way NIST recommends.
- */
-export function scorePassword(value: string, minLength: number): { score: number; label: string } {
-  if (!value) return { score: 0, label: "" };
-
-  let score = 0;
-  if (value.length >= minLength) score += 2;
-  else if (value.length >= Math.max(6, minLength - 2)) score += 1;
-  if (value.length >= minLength + 6) score += 1;
-
-  const classes = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter((re) => re.test(value)).length;
-  if (classes >= 2) score += 1;
-  if (classes >= 3) score += 1;
-  if (new Set(value).size >= 10) score += 1;
-
-  // Obvious shapes shouldn't read as strong however long they are.
-  if (/^(.)\1+$/.test(value) || /^(?:1234|abcd|qwer|password)/i.test(value)) {
-    score = Math.min(score, 1);
-  }
-
-  const capped = Math.min(score, 5);
-  const labels = ["Too weak", "Too weak", "Weak", "Fair", "Good", "Strong"];
-  return { score: capped, label: labels[capped] };
-}
 
 export function PasswordField({
   label,
@@ -46,15 +21,15 @@ export function PasswordField({
   autoComplete,
   error,
   showStrength = false,
-  minLength = MIN_PASSWORD,
+  context,
 }: Props) {
   const [visible, setVisible] = useState(false);
   const id = useId();
   const errorId = `${id}-error`;
   const strengthId = `${id}-strength`;
-  const strength = showStrength ? scorePassword(value, minLength) : null;
+  const strength = showStrength ? passwordMeter(value, context) : null;
 
-  const describedBy = [error ? errorId : null, strength ? strengthId : null]
+  const describedBy = [error ? errorId : null, showStrength ? strengthId : null]
     .filter(Boolean)
     .join(" ");
 
@@ -88,17 +63,15 @@ export function PasswordField({
         </button>
       </div>
 
-      {strength && (
+      {showStrength && (
         <div className="strength" id={strengthId} aria-live="polite">
           <div className="strength-track">
             <div
-              className={`strength-fill s${strength.score}`}
-              style={{ width: `${(strength.score / 5) * 100}%` }}
+              className={`strength-fill s${strength?.score ?? 0}`}
+              style={{ width: `${((strength?.score ?? 0) / 5) * 100}%` }}
             />
           </div>
-          <span className="strength-label">
-            {value ? strength.label : `At least ${minLength} characters`}
-          </span>
+          <span className="strength-label">{strength ? strength.label : METER_HINT}</span>
         </div>
       )}
 

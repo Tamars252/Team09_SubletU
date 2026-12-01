@@ -115,7 +115,7 @@ describe("runMigrations: a fresh database", () => {
     );
   });
 
-  it("creates all 15 tables", () => {
+  it("creates all 16 tables", () => {
     const db = emptyDatabase();
     runMigrations(db);
 
@@ -127,6 +127,7 @@ describe("runMigrations: a fresh database", () => {
       "listing_amenities",
       "listings",
       "messages",
+      "password_resets",
       "photos",
       "pricing",
       "reports",
@@ -136,7 +137,7 @@ describe("runMigrations: a fresh database", () => {
       "swipes",
       "users",
     ]);
-    assert.equal(tableNames(db).length, 15);
+    assert.equal(tableNames(db).length, 16);
   });
 
   it("creates all 9 indexes", () => {
@@ -183,7 +184,7 @@ describe("runMigrations: a database from before the runner existed", () => {
     assert.equal(result.from, 0);
     assert.equal(result.to, LATEST_VERSION);
     assert.ok(columnNames(db, "users").includes("token_version"));
-    assert.equal(tableNames(db).length, 15);
+    assert.equal(tableNames(db).length, 16);
   });
 
   it("keeps the rows it found and defaults the new column", () => {
@@ -266,7 +267,7 @@ describe("runMigrations: a migration that throws", () => {
 
     assert.ok(!tableNames(db).includes("halfway"));
     // The migrations before it committed on their own and are still there.
-    assert.equal(tableNames(db).length, 15);
+    assert.equal(tableNames(db).length, 16);
   });
 
   it("retries the failed migration on the next run", () => {

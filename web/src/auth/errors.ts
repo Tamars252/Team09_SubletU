@@ -35,7 +35,7 @@ function isApiErrorLike(err: unknown): err is ApiErrorLike {
 }
 
 /**
- * The server reports field problems as prose — `"password" must be at least 8
+ * The server reports field problems as prose — `"name" must be at least 2
  * characters`. The leading quoted token is the field it is talking about, so a
  * message that names one can be shown against that input instead of floating
  * at the top of the form where it is easy to miss.
@@ -89,6 +89,12 @@ export function mapAuthError(err: unknown, mode: AuthMode): MappedError {
 
     case 400:
     case 422: {
+      // TM09-135: the password policy names its field in `details.field`
+      // rather than leading the message with a quoted name.
+      const named = err.details?.field;
+      if (typeof named === "string" && !err.problems?.length) {
+        return { formMessage: undefined, fieldErrors: { [named]: err.message } };
+      }
       // `problems` is the contract's documented shape; the auth routes in
       // practice send a single `error` string instead. Handle both.
       const messages = err.problems?.length ? err.problems : [err.message];

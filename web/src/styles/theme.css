@@ -2129,3 +2129,38 @@ a.thread-card {
   align-items: center;
   gap: 4px;
 }
+
+/* ------------------------------------------- password reset (TM09-135) */
+
+.auth-forgot {
+  margin: -4px 0 14px;
+  text-align: right;
+}
+
+.auth-intro {
+  margin: 0 0 16px;
+  font-size: 14px;
+}
+
+.auth-done {
+  margin-bottom: 18px;
+}
+
+.auth-done p {
+  margin: 0 0 10px;
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+
+.auth-done-title {
+  margin: 0 0 10px;
+  font-family: var(--font-display);
+  font-size: 21px;
+}
+
+button.linkish {
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}

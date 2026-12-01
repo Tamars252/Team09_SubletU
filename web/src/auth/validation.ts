@@ -7,9 +7,12 @@
  * server validates again regardless.
  */
 
-/** register: `requireString(body, "password", { min: 8, max: 200 })` */
-export const MIN_PASSWORD = 8;
-export const MAX_PASSWORD = 200;
+import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, checkPassword, passwordProblemMessage } from "./passwordPolicy.ts";
+import type { PasswordContext } from "./passwordPolicy.ts";
+
+/** TM09-135: the server's password policy, through its browser copy. */
+export const MIN_PASSWORD = MIN_PASSWORD_LENGTH;
+export const MAX_PASSWORD = MAX_PASSWORD_LENGTH;
 /** register: `requireString(body, "name", { min: 2, max: 80 })` */
 export const MIN_NAME = 2;
 export const MAX_NAME = 80;
@@ -42,11 +45,15 @@ export function validateEmail(raw: string): string | undefined {
   return undefined;
 }
 
-export function validateNewPassword(value: string): string | undefined {
-  if (!value) return "Choose a password.";
-  if (value.length < MIN_PASSWORD) return `Password must be at least ${MIN_PASSWORD} characters.`;
-  if (value.length > MAX_PASSWORD) return `Password must be at most ${MAX_PASSWORD} characters.`;
-  return undefined;
+/**
+ * A new password: length only, plus the blocklist, exactly as the server
+ * checks it. `context` lets the form refuse the person's own name or email
+ * before the server does.
+ */
+export function validateNewPassword(value: string, context: PasswordContext = {}): string | undefined {
+  if (!value.trim()) return "Choose a password.";
+  const problem = checkPassword(value, context);
+  return problem ? passwordProblemMessage(problem) : undefined;
 }
 
 export function validateName(raw: string): string | undefined {
@@ -59,8 +66,8 @@ export function validateName(raw: string): string | undefined {
 
 /**
  * Sign-in checks that a password was typed but not how long it is. The login
- * endpoint accepts `min: 1` on purpose, and an account created before the
- * 8-character rule must still be able to get in — telling such a person their
+ * endpoint accepts `min: 1` on purpose, and an account created under an older
+ * password rule must still be able to get in — telling such a person their
  * own working password is "too short" would be a lie they cannot act on.
  */
 export function validateLogin(fields: LoginFields): FieldErrors<LoginField> {
@@ -77,7 +84,7 @@ export function validateRegister(fields: RegisterFields): FieldErrors<RegisterFi
   if (name) errors.name = name;
   const email = validateEmail(fields.email);
   if (email) errors.email = email;
-  const password = validateNewPassword(fields.password);
+  const password = validateNewPassword(fields.password, { email: fields.email, name: fields.name });
   if (password) errors.password = password;
 
   // Only worth mentioning once the password itself is acceptable, otherwise a

@@ -11,6 +11,9 @@ export const POST_PATH = "/post";
 export const MAP_PATH = "/map";
 export const MESSAGES_PATH = "/messages";
 export const VERIFY_PATH = "/verify";
+/** TM09-135: public, so a signed-out person can recover their account. */
+export const FORGOT_PASSWORD_PATH = "/forgot-password";
+export const RESET_PASSWORD_PATH = "/reset-password";
 
 export type GuardState = {
   /** The session is still being restored from a stored token. */
