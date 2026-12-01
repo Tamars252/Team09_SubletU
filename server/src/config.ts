@@ -70,7 +70,26 @@ export const config = {
     "SubletU/1.0 (CIS-453 course project)",
   ),
   isProd: process.env.NODE_ENV === "production",
+  appUrl: str("APP_URL", "http://localhost:5173").replace(/\/+$/, ""),
+  /**
+   * Microsoft SSO (TM09-132). In dev mode the server skips Microsoft entirely
+   * and signs in whatever allowed-domain address the sign-in page supplies, so
+   * the flow can be exercised without an Azure app registration. It defaults
+   * ON outside production and is refused in production (see below).
+   */
+  sso: {
+    devMode: str("SSO_DEV_MODE", process.env.NODE_ENV === "production" ? "false" : "true") === "true",
+    tenantId: str("MS_TENANT_ID", ""),
+    clientId: str("MS_CLIENT_ID", ""),
+    clientSecret: str("MS_CLIENT_SECRET", ""),
+    redirectUri: "",
+    allowedDomains: str("SSO_ALLOWED_DOMAINS", "syr.edu")
+      .split(",")
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean),
+  },
 };
+config.sso.redirectUri = str("MS_REDIRECT_URI", `${config.appUrl}/api/auth/sso/callback`);
 
 if (config.isProd) {
   // Both secrets are load-bearing: one signs sessions, the other encrypts every
@@ -80,6 +99,12 @@ if (config.isProd) {
   }
   if (config.settingsSecret === "dev-only-change-me-too") {
     throw new Error("Refusing to start in production with the default SETTINGS_SECRET.");
+  }
+  if (config.sso.devMode) {
+    throw new Error("Refusing to start in production with SSO_DEV_MODE=true.");
+  }
+  if (!config.sso.tenantId || !config.sso.clientId || !config.sso.clientSecret) {
+    throw new Error("Refusing to start in production without MS_TENANT_ID, MS_CLIENT_ID and MS_CLIENT_SECRET.");
   }
 }
 

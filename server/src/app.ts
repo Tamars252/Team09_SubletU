@@ -10,6 +10,7 @@ import { bodyTooLargeMessage } from "./domain/PhotoData.ts";
 import { HttpError } from "./lib/http.ts";
 import { attachUser } from "./middleware/auth.ts";
 import { authRouter } from "./routes/auth.ts";
+import { ssoRouter } from "./routes/sso.ts";
 import { listingsRouter } from "./routes/listings.ts";
 import { messagesRouter } from "./routes/messages.ts";
 import { geoRouter, referenceRouter, reportsRouter, settingsRouter } from "./routes/misc.ts";
@@ -100,6 +101,7 @@ export function createApp(): Express {
     });
   });
 
+  app.use("/api/auth/sso", ssoRouter);
   app.use("/api/auth", authRouter);
   app.use("/api/listings", listingsRouter);
   app.use("/api/swipes", swipesRouter);
