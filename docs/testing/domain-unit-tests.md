@@ -136,9 +136,14 @@ comment saying so, rather than a quiet fix:
 | Where | Behaviour | Test |
 |---|---|---|
 | `lib/text.ts` `initialsFor` | A name starting with an astral character (an emoji, anything above U+FFFF) yields half a surrogate pair, because `part[0]` indexes UTF-16 code units. It renders as a replacement glyph in the avatar badge. The fix is `[...part][0]`. | `text.test.ts`, "returns a lone surrogate…" |
-| `lib/crypto.ts` `decryptJson` | A blob with extra trailing parts (`iv.tag.data.junk`) still decrypts — `split(".")` is destructured into three names and the rest is dropped. GCM still authenticates what it uses, so this is leniency, not a forgery path, but it means `decryptJson` cannot be used to answer "is this well-formed". | `encryption.test.ts`, "ignores extra trailing parts…" |
 | `lib/geocode.ts` `campusAnchor` | The lookup is an exact key match, so `"cornell university"` or a name with surrounding spaces silently falls back to Syracuse instead of the campus the user picked. | `geocode.test.ts`, "is case- and whitespace-sensitive…" |
 | `domain/ScreenSettings.ts` `storeData` | Writes without calling `validateData()` first. The route is what validates; the class does not enforce its own rules on the way to the database. | covered implicitly — no test asserts a rejection, because there is none |
+
+`decryptJson` used to be listed here too: a blob with extra trailing parts
+(`iv.tag.data.junk`) still decrypted, because `split(".")` was destructured into
+three names and the rest dropped. TM09-132 hardened the function — it now checks
+the part count and the IV and tag lengths — so the blob is rejected and the test
+asserts that instead ("returns null when there are extra trailing parts").
 
 ## Timing
 
