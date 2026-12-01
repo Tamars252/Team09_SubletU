@@ -248,8 +248,9 @@ listingsRouter.get(
   asyncHandler(async (req, res) => {
     const user = currentUser(req);
     const manager = new ListingManager();
-    // Removed listings are included: they are soft-deleted, and this screen is
-    // the only place their owner can set them back to active.
+    // Removed listings are included so their owner keeps the history and the
+    // inquiry counts. They cannot be set back to active: removed is final
+    // (ListingManager.updateListing() treats one as not found; see ERD.md).
     const byStatus = ["active", "paused", "removed"].map((status) =>
       manager.retrieveListings({ ownerId: user.id, status }, "newest"),
     );

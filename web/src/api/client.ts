@@ -148,7 +148,9 @@ export const api = {
   },
 
   changePassword(body: { currentPassword: string; newPassword: string }) {
-    return request<{ token: string; user: User }>("/auth/password", { method: "POST", body });
+    // The server answers { ok, token }: no user. A wrong current password is a
+    // 400, so it does not trip the sign-out-on-401 rule above.
+    return request<{ ok: true; token: string }>("/auth/password", { method: "POST", body });
   },
 
   /* --------------------------------------------------------------- listings */
