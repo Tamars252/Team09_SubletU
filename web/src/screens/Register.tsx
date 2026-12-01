@@ -5,7 +5,7 @@ import { AuthLayout } from "../components/AuthLayout.tsx";
 import { PasswordField } from "../components/PasswordField.tsx";
 import { TextField } from "../components/TextField.tsx";
 import { mapAuthError } from "../auth/errors.ts";
-import { SIGN_IN_PATH, returnTo } from "../auth/guard.ts";
+import { SIGN_IN_PATH, VERIFY_PATH } from "../auth/guard.ts";
 import { MIN_PASSWORD, hasErrors, validateRegister } from "../auth/validation.ts";
 import type { FieldErrors, RegisterField } from "../auth/validation.ts";
 import { useAuth } from "../state/AuthContext.tsx";
@@ -36,7 +36,10 @@ export function Register() {
     setPending(true);
     try {
       await register({ name: name.trim(), email: email.trim(), password });
-      navigate(returnTo((location.state as { from?: unknown } | null)?.from), { replace: true });
+      // Nobody starts verified: send them to enter the code we just emailed,
+      // carrying where they were headed so they land there afterwards.
+      const from = (location.state as { from?: unknown } | null)?.from;
+      navigate(VERIFY_PATH, { replace: true, state: { from, sent: true } });
     } catch (err) {
       const mapped = mapAuthError(err, "register");
       setFormMessage(mapped.formMessage);
@@ -107,7 +110,7 @@ export function Register() {
         </button>
 
         <p className="auth-hint">
-          A <code>.edu</code> address is marked as a verified student account.
+          We will email a 6-digit code to confirm your <code>.edu</code> address. You need to be verified to post or message.
         </p>
       </form>
 

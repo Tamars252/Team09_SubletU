@@ -8,6 +8,7 @@ import type {
   User,
 } from "./types.ts";
 import { filtersToQuery } from "./types.ts";
+import { OFFLINE_MESSAGE } from "../lib/apiError.ts";
 
 const TOKEN_KEY = "subletu.token";
 
@@ -81,7 +82,7 @@ async function request<T>(
     // is far more useful than a generic failure, which sends people hunting
     // through their own form for a mistake that isn't there.
     console.error(`[api] could not reach ${path}:`, err);
-    throw new ApiError(0, "Couldn't reach the SubletU server. It may be offline — try again.");
+    throw new ApiError(0, OFFLINE_MESSAGE);
   }
 
   if (res.status === 204) return undefined as T;
@@ -128,6 +129,18 @@ export const api = {
 
   me() {
     return request<{ user: User }>("/auth/me");
+  },
+
+  /** TM09-138: confirm the school email with the six-digit code that was emailed. */
+  verifyEmail(code: string) {
+    return request<{ ok: boolean; user: User }>("/auth/verify", { method: "POST", body: { code } });
+  },
+
+  /** TM09-138: email a fresh code. The server makes people wait a minute between sends. */
+  resendVerification() {
+    return request<{ ok: boolean; retryAfterSeconds: number }>("/auth/verify/resend", {
+      method: "POST",
+    });
   },
 
   updateProfile(body: { name?: string; bio?: string; university?: string }) {

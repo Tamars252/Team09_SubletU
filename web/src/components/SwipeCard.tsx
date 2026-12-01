@@ -1,10 +1,11 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Listing } from "../api/types.ts";
 import {
   availabilityLabel,
   coverPhoto,
   distanceLabel,
   dragRotation,
+  isHorizontalDrag,
   releaseDecision,
   rentLabel,
   roomLabel,
@@ -41,6 +42,40 @@ export function SwipeCard({ listing, behind = false, flyOut = null, onDecide }: 
   const width = ref.current?.offsetWidth ?? 0;
   const out = leaving ?? flyOut;
   const x = out ? (out === "right" ? 1 : -1) * Math.max(width, 320) * 1.4 : dx;
+
+  // TM09-123: React attaches touch handlers as passive, so it cannot cancel a
+  // move. Without cancelling, a sideways swipe that starts on the photo can
+  // still become the browser's back gesture on iPhone. Listen natively, and
+  // cancel only once the touch has clearly turned horizontal.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || behind) return;
+    let origin: { x: number; y: number } | null = null;
+    const onStart = (e: TouchEvent) => {
+      const t = e.touches[0];
+      origin = t ? { x: t.clientX, y: t.clientY } : null;
+    };
+    const onMove = (e: TouchEvent) => {
+      const t = e.touches[0];
+      if (!origin || !t) return;
+      if (isHorizontalDrag(t.clientX - origin.x, t.clientY - origin.y) && e.cancelable) {
+        e.preventDefault();
+      }
+    };
+    const onEnd = () => {
+      origin = null;
+    };
+    el.addEventListener("touchstart", onStart, { passive: true });
+    el.addEventListener("touchmove", onMove, { passive: false });
+    el.addEventListener("touchend", onEnd, { passive: true });
+    el.addEventListener("touchcancel", onEnd, { passive: true });
+    return () => {
+      el.removeEventListener("touchstart", onStart);
+      el.removeEventListener("touchmove", onMove);
+      el.removeEventListener("touchend", onEnd);
+      el.removeEventListener("touchcancel", onEnd);
+    };
+  }, [behind]);
 
   function finish(direction: Direction) {
     setLeaving(direction);
