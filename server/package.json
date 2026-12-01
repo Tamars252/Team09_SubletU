@@ -10,6 +10,7 @@
     "db:migrate": "node --no-warnings=ExperimentalWarning scripts/migrate.ts",
     "db:reset": "node --no-warnings=ExperimentalWarning scripts/reset-db.ts",
     "test": "node --test --no-warnings=ExperimentalWarning \"test/**/*.test.ts\"",
+    "test:unit": "node --test --no-warnings=ExperimentalWarning \"test/domain/**/*.test.ts\" \"test/lib/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
     "validate:sample": "node --no-warnings=ExperimentalWarning scripts/validate-sample-listings.ts",
     "seed:sample": "npm run seed",
