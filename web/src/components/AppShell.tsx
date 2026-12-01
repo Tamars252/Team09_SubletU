@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Outlet, useLocation, useOutletContext } from "react-router-dom";
+import { Link, Outlet, useLocation, useOutletContext } from "react-router-dom";
 import { api } from "../api/client.ts";
 import { useAuth } from "../state/AuthContext.tsx";
 import { BottomNav } from "./BottomNav.tsx";
 import { FilterSheet } from "./FilterSheet.tsx";
-import { IconSliders } from "./Icons.tsx";
-import { HOME_PATH, MAP_PATH, MESSAGES_PATH } from "../auth/guard.ts";
+import { IconPlus, IconSliders } from "./Icons.tsx";
+import { HOME_PATH, MAP_PATH, MESSAGES_PATH, POST_PATH } from "../auth/guard.ts";
 import { startUnreadPoller } from "../lib/messages.ts";
 import type { UnreadPoller } from "../lib/messages.ts";
 import { EMPTY_FILTERS, activeFilterCount } from "../api/types.ts";
@@ -93,6 +93,12 @@ export function AppShell() {
               <IconSliders size={19} />
               {filterCount > 0 && <span className="badge">{filterCount}</span>}
             </button>
+          )}
+          {location.pathname !== POST_PATH && (
+            <Link className="btn btn-sm btn-primary header-post" to={POST_PATH}>
+              <IconPlus size={15} />
+              Post
+            </Link>
           )}
           <button type="button" className="btn btn-sm btn-ghost" onClick={logout}>
             Sign out
