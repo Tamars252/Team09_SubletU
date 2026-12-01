@@ -6,9 +6,10 @@ Every endpoint the front end needs, with request and response shapes. Written in
 so Sprint 7 could build the API and Sprints 8–9 could build the front end against a
 settled contract.
 
-**Scope:** this is the Sprint 7 surface. Institutional SSO, email verification and
-password reset are Sprint 11 stories (FR-1.6, FR-1.7, FR-1.8) and are **not** part of this
-contract — they extend `/api/auth` later.
+**Scope:** this began as the Sprint 7 surface. Email verification
+([email-verification.md](email-verification.md)) and password reset
+([password-reset.md](password-reset.md)) have since been added under `/api/auth`.
+Institutional SSO (FR-1.7) is still not part of it.
 
 ## Conventions
 
@@ -164,7 +165,11 @@ listing, which is finding F-6 in [usability-findings.md](usability-findings.md).
   "university": "Syracuse University", "bio": "" }
 ```
 
-`email` 5–254 chars, `password` 8–200, `name` 2–80. `university` and `bio` optional.
+`email` 5–254 chars, `name` 2–80, `password` per the [password policy](password-reset.md#the-policy)
+(15–200 characters, not common, not built from the name or email). `university` and `bio`
+optional. A policy refusal is `400 { error, details: { field: "password", code } }`, with
+`code` one of `password_too_short`, `password_too_long`, `password_common`,
+`password_personal`.
 An address on a `.edu` domain is marked `verified` (Sprint 11 replaces this with a real
 email round-trip).
 
@@ -205,10 +210,12 @@ ignored if sent.
 { "currentPassword": "…", "newPassword": "…" }
 ```
 
-`newPassword` 8–200.
+`newPassword` per the [password policy](password-reset.md#the-policy), refused with
+`details: { field: "newPassword", code }`. A successful change also cancels any reset link
+still outstanding.
 
 **`200`** → `{ "ok": true, "token": "…" }` · **`400`** current password wrong, or
-`newPassword` too short · **`401`** no or bad token
+`newPassword` refused by the policy · **`401`** no or bad token
 
 A wrong current password is a `400`, not a `401`: the session is valid, and clients sign
 out on `401`.
@@ -216,6 +223,34 @@ out on `401`.
 Changing the password invalidates every token issued before the change, so other
 devices are signed out. The fresh token in the response keeps the calling client
 signed in — clients must store it.
+
+### `POST /auth/password/forgot`
+
+```json
+{ "email": "maya@syr.edu" }
+```
+
+**`200`** → `{ "ok": true, "expiresInMinutes": 30 }`, **whether or not the address has an
+account**, so the endpoint cannot be used to find out who is registered. For a real
+account it emails a link to `APP_URL/reset-password#token=…` that works once, for 30
+minutes. Asking again replaces the link; at most one email a minute per account is sent
+(later requests in that minute still answer `200` and send nothing). An account made
+through Microsoft sign-in (TM09-132) has no password, so it gets no link: the email says it
+signs in with Microsoft instead, under the same one-a-minute limit. **`400`** invalid
+email · **`429`** more than 5 requests an hour for one address from one IP.
+
+### `POST /auth/password/reset`
+
+```json
+{ "token": "<from the link>", "newPassword": "…" }
+```
+
+**`200`** → `{ "ok": true, "token": "<jwt>", "user": User }`: the password is changed,
+every other session is signed out, and the response signs this client in.
+**`400`** `details.code` `reset_expired` or `reset_invalid` (unknown, used or replaced
+link), or a policy refusal with `details.field: "newPassword"`. A policy refusal does
+**not** spend the link, so the person can try another password. **`429`** more than 30
+requests in 15 minutes from one IP.
 
 ---
 

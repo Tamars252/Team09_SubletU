@@ -6,7 +6,7 @@ import { PasswordField } from "../components/PasswordField.tsx";
 import { TextField } from "../components/TextField.tsx";
 import { mapAuthError } from "../auth/errors.ts";
 import { SIGN_IN_PATH, VERIFY_PATH } from "../auth/guard.ts";
-import { MIN_PASSWORD, hasErrors, validateRegister } from "../auth/validation.ts";
+import { hasErrors, validateRegister } from "../auth/validation.ts";
 import type { FieldErrors, RegisterField } from "../auth/validation.ts";
 import { useAuth } from "../state/AuthContext.tsx";
 
@@ -94,7 +94,7 @@ export function Register() {
           onChange={setPassword}
           error={errors.password}
           showStrength
-          minLength={MIN_PASSWORD}
+          context={{ email, name }}
         />
 
         <PasswordField

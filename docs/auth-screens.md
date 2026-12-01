@@ -39,9 +39,10 @@ rejects exactly what the server would and nothing more.
 
 Two deliberate choices:
 
-- **Sign-in does not enforce the 8-character minimum.** The login route accepts `min: 1`.
-  An account created before that rule existed must still be able to get in; telling such
-  a person their own working password is "too short" would be a lie they cannot act on.
+- **Sign-in does not enforce the password policy** (15 characters and a blocklist since
+  TM09-135, see [password-reset.md](password-reset.md)). The login route accepts `min: 1`.
+  An account created under an older rule must still be able to get in; telling such a
+  person their own working password is "too short" would be a lie they cannot act on.
 - **Confirm stays quiet while the password itself is invalid**, so one typo reads as one
   problem rather than lighting up two fields.
 
@@ -59,8 +60,10 @@ it is reachable by Tab and operable with Enter or Space. Letting people look at 
 they typed is better practice than forcing blind entry — typos are the main reason
 sign-in fails.
 
-`scorePassword()` is exported for reuse. It rewards length over punctuation, the way
-NIST recommends, and caps obvious shapes (`aaaaaaaa`, `password1`) at "Too weak".
+The meter (`showStrength`) comes from `passwordMeter()` in `web/src/auth/passwordMeter.ts`
+(TM09-135). It reads the same policy as the server and scores length only: it counts up
+to 15 characters, then says Good or Strong, or "Too easy to guess" for a blocklisted
+password. Pass `context={{ email, name }}` to flag a password built from them.
 
 ### `TextField` — `web/src/components/TextField.tsx`
 
@@ -158,7 +161,9 @@ server, so the form cannot be used to discover who has an account (NFR-1.2).
 
 ### Field matching
 
-The server reports field problems as prose — `"password" must be at least 8 characters`.
+The server reports field problems as prose — `"name" must be at least 2 characters`. The
+password policy instead names its field in `details.field`, which `mapAuthError()` reads
+first.
 The leading quoted token names the field, so the message is shown against that input
 instead of floating at the top of the form where it is easy to miss. The register route's
 hand-written "Enter a valid email address" is matched too.

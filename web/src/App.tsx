@@ -12,6 +12,8 @@ import {
   REGISTER_PATH,
   SAVED_PATH,
   SIGN_IN_PATH,
+  FORGOT_PASSWORD_PATH,
+  RESET_PASSWORD_PATH,
   VERIFY_PATH,
 } from "./auth/guard.ts";
 import { Browse } from "./screens/Browse.tsx";
@@ -20,6 +22,8 @@ import { Messages } from "./screens/Messages.tsx";
 import { Post } from "./screens/Post.tsx";
 import { Register } from "./screens/Register.tsx";
 import { Saved } from "./screens/Saved.tsx";
+import { ForgotPassword } from "./screens/ForgotPassword.tsx";
+import { ResetPassword } from "./screens/ResetPassword.tsx";
 import { SignIn } from "./screens/SignIn.tsx";
 import { Thread } from "./screens/Thread.tsx";
 import { VerifyEmail } from "./screens/VerifyEmail.tsx";
@@ -36,6 +40,8 @@ export function App() {
       <Route path={SIGN_IN_PATH} element={<SignIn />} />
       <Route path={REGISTER_PATH} element={<Register />} />
       <Route path={SSO_COMPLETE_PATH} element={<SsoComplete />} />
+      <Route path={FORGOT_PASSWORD_PATH} element={<ForgotPassword />} />
+      <Route path={RESET_PASSWORD_PATH} element={<ResetPassword />} />
       <Route element={<ProtectedRoute />}>
         <Route path={VERIFY_PATH} element={<VerifyEmail />} />
         <Route element={<AppShell />}>

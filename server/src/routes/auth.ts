@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { db, nowIso } from "../db.ts";
+import { db, nowIso, transaction } from "../db.ts";
 import { sendMail } from "../lib/mailer.ts";
 import {
   CODE_LENGTH,
@@ -22,6 +22,26 @@ import {
   tooManyRequests,
   unauthorized,
 } from "../lib/http.ts";
+import {
+  MAX_PASSWORD_INPUT,
+  checkPassword,
+  passwordProblemMessage,
+} from "../lib/passwordPolicy.ts";
+import type { PasswordContext } from "../lib/passwordPolicy.ts";
+import {
+  RESET_TTL_MS,
+  cancelResetTokens,
+  findResetToken,
+  issueResetToken,
+  resetCoolingDown,
+  resetEmail,
+  resetLink,
+  hasPassword,
+  noteSsoNotice,
+  spendResetToken,
+  ssoNoticeCoolingDown,
+  ssoOnlyEmail,
+} from "../lib/passwordReset.ts";
 import { emailKey, rateLimit } from "../lib/rateLimit.ts";
 import { initialsFor } from "../lib/text.ts";
 import { currentUser, loadUserById, requireAuth, tokenVersionFor } from "../middleware/auth.ts";
@@ -51,11 +71,31 @@ const verifyLimiter = rateLimit({
   windowMs: 15 * 60_000,
   keyFor: (req) => req.user?.id ?? req.ip ?? "unknown",
 });
+// TM09-135: keyed on IP + email like sign-in, so asking for someone else's
+// reset cannot use up yours. The reset itself carries a 256-bit token, which
+// cannot be guessed, so its limiter only stops hammering; it is generous
+// because a whole campus can share one public IP.
+const forgotLimiter = rateLimit({ limit: 5, windowMs: 60 * 60_000, keyFor: emailKey });
+const resetLimiter = rateLimit({ limit: 30, windowMs: 15 * 60_000 });
 const resendLimiter = rateLimit({
   limit: 5,
   windowMs: 60 * 60_000,
   keyFor: (req) => req.user?.id ?? req.ip ?? "unknown",
 });
+
+/**
+ * TM09-135: refuses a new password that breaks the policy, naming the field
+ * and the reason so the form can show it in the right place.
+ */
+function assertPasswordPolicy(password: string, field: string, context: PasswordContext): void {
+  const problem = checkPassword(password, context);
+  if (problem) {
+    throw new HttpError(400, passwordProblemMessage(problem), {
+      field,
+      code: `password_${problem}`,
+    });
+  }
+}
 
 /** Emails a fresh code. Returns false rather than throwing when delivery fails. */
 async function emailCode(userId: string, email: string): Promise<boolean> {
@@ -75,12 +115,13 @@ authRouter.post(
   asyncHandler(async (req, res) => {
     const body = req.body as Record<string, unknown>;
     const email = requireString(body, "email", { min: 5, max: 254 }).toLowerCase();
-    const password = requireString(body, "password", { min: 8, max: 200 });
+    const password = requireString(body, "password", { min: 1, max: MAX_PASSWORD_INPUT });
     const name = requireString(body, "name", { min: 2, max: 80 });
     const university = optionalString(body, "university", "Syracuse University", 120);
     const bio = optionalString(body, "bio", "", 600);
 
     if (!EMAIL_RE.test(email)) throw badRequest("Enter a valid email address");
+    assertPasswordPolicy(password, "password", { email, name });
 
     const existing = db.prepare("SELECT id FROM users WHERE email = ?").get(email);
     if (existing) throw conflict("An account with that email already exists");
@@ -185,7 +226,10 @@ authRouter.post(
   asyncHandler(async (req, res) => {
     const body = req.body as Record<string, unknown>;
     const email = requireString(body, "email", { min: 5, max: 254 }).toLowerCase();
-    const password = requireString(body, "password", { min: 1, max: 200 });
+    // Sign-in never applies the policy: an account made under the old 8-character
+    // rule must still be able to sign in. The limit is the transport guard,
+    // which a 200-character password of emoji fits.
+    const password = requireString(body, "password", { min: 1, max: MAX_PASSWORD_INPUT });
 
     const row = db
       .prepare("SELECT id, password_hash, token_version FROM users WHERE email = ?")
@@ -250,8 +294,8 @@ authRouter.post(
   asyncHandler(async (req, res) => {
     const user = currentUser(req);
     const body = req.body as Record<string, unknown>;
-    const current = requireString(body, "currentPassword", { min: 1, max: 200 });
-    const next = requireString(body, "newPassword", { min: 8, max: 200 });
+    const current = requireString(body, "currentPassword", { min: 1, max: MAX_PASSWORD_INPUT });
+    const next = requireString(body, "newPassword", { min: 1, max: MAX_PASSWORD_INPUT });
 
     const row = db.prepare("SELECT password_hash FROM users WHERE id = ?").get(user.id) as
       | { password_hash: string }
@@ -262,6 +306,7 @@ authRouter.post(
     if (!row || !verifyPassword(current, row.password_hash)) {
       throw badRequest("Current password is incorrect");
     }
+    assertPasswordPolicy(next, "newPassword", { email: user.email, name: user.name });
 
     // Bumping token_version invalidates every token issued so far, so a
     // password change signs out other devices. The caller gets a fresh token
@@ -270,6 +315,88 @@ authRouter.post(
       "UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?",
     ).run(hashPassword(next), user.id);
 
+    // A link emailed before the change must not undo it.
+    cancelResetTokens(user.id);
+
     res.json({ ok: true, token: issueToken(user.id, user.email, tokenVersionFor(user.id) ?? 0) });
+  }),
+);
+
+/* ---------------------------------------------------- password reset (TM09-135) */
+
+authRouter.post(
+  "/password/forgot",
+  forgotLimiter,
+  asyncHandler(async (req, res) => {
+    const body = req.body as Record<string, unknown>;
+    const email = requireString(body, "email", { min: 5, max: 254 }).toLowerCase();
+    if (!EMAIL_RE.test(email)) throw badRequest("Enter a valid email address");
+
+    const row = db.prepare("SELECT id, password_hash FROM users WHERE email = ?").get(email) as
+      | { id: string; password_hash: string }
+      | undefined;
+    // At most one email a minute per account, of either kind, so the form
+    // cannot be used to fill someone's inbox.
+    let mail: { subject: string; text: string } | null = null;
+    if (row && hasPassword(row.password_hash)) {
+      if (!resetCoolingDown(row.id)) mail = resetEmail(resetLink(issueResetToken(row.id)));
+    } else if (row && !ssoNoticeCoolingDown(row.id)) {
+      // An account made through Microsoft sign-in gets no link: see ssoOnlyEmail().
+      noteSsoNotice(row.id);
+      mail = ssoOnlyEmail();
+    }
+    if (mail) {
+      // Not awaited: waiting on the mail server only for real accounts would
+      // let the response time say which addresses have one.
+      void sendMail({ to: email, ...mail }).catch((err) => {
+        console.error("[reset] could not send the reset email:", err);
+      });
+    }
+
+    // The same answer whether or not the address has an account.
+    res.json({ ok: true, expiresInMinutes: RESET_TTL_MS / 60_000 });
+  }),
+);
+
+authRouter.post(
+  "/password/reset",
+  resetLimiter,
+  asyncHandler(async (req, res) => {
+    const body = req.body as Record<string, unknown>;
+    const token = requireString(body, "token", { min: 20, max: 200 });
+    const next = requireString(body, "newPassword", { min: 1, max: MAX_PASSWORD_INPUT });
+
+    const found = findResetToken(token);
+    if (found.kind === "expired") {
+      throw new HttpError(400, "This reset link has expired. Ask for a new one.", { code: "reset_expired" });
+    }
+    if (found.kind === "invalid") {
+      throw new HttpError(400, "This reset link isn't valid any more. Ask for a new one.", {
+        code: "reset_invalid",
+      });
+    }
+
+    const user = loadUserById(found.userId);
+    if (!user) throw new HttpError(400, "This reset link isn't valid any more.", { code: "reset_invalid" });
+    // Checked before the token is spent, so a refused password can be retried
+    // with the same link.
+    assertPasswordPolicy(next, "newPassword", { email: user.email, name: user.name });
+
+    transaction(() => {
+      if (!spendResetToken(token)) {
+        throw new HttpError(400, "This reset link has already been used.", { code: "reset_invalid" });
+      }
+      // Bumping token_version signs out every session, including whoever
+      // knew the old password.
+      db.prepare(
+        "UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?",
+      ).run(hashPassword(next), user.id);
+    });
+
+    res.json({
+      ok: true,
+      token: issueToken(user.id, user.email, tokenVersionFor(user.id) ?? 0),
+      user: loadUserById(user.id),
+    });
   }),
 );

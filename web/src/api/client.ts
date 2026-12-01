@@ -155,6 +155,20 @@ export const api = {
     return request<{ user: User }>("/auth/me", { method: "PATCH", body });
   },
 
+  /** TM09-135: always answers ok, whether or not the address has an account. */
+  forgotPassword(email: string) {
+    return request<{ ok: true; expiresInMinutes: number }>("/auth/password/forgot", {
+      method: "POST",
+      body: { email },
+    });
+  },
+  /** TM09-135: spends the emailed link and signs the person in with the new password. */
+  resetPassword(token: string, newPassword: string) {
+    return request<{ ok: true; token: string; user: User }>("/auth/password/reset", {
+      method: "POST",
+      body: { token, newPassword },
+    });
+  },
   changePassword(body: { currentPassword: string; newPassword: string }) {
     // The server answers { ok, token }: no user. A wrong current password is a
     // 400, so it does not trip the sign-out-on-401 rule above.

@@ -8,7 +8,7 @@ import { AuthLayout } from "../components/AuthLayout.tsx";
 import { PasswordField } from "../components/PasswordField.tsx";
 import { TextField } from "../components/TextField.tsx";
 import { mapAuthError } from "../auth/errors.ts";
-import { REGISTER_PATH, returnTo } from "../auth/guard.ts";
+import { FORGOT_PASSWORD_PATH, REGISTER_PATH, returnTo } from "../auth/guard.ts";
 import { hasErrors, validateLogin } from "../auth/validation.ts";
 import type { FieldErrors, LoginField } from "../auth/validation.ts";
 import { useAuth } from "../state/AuthContext.tsx";
@@ -107,6 +107,13 @@ export function SignIn() {
           onChange={setPassword}
           error={errors.password}
         />
+
+        <p className="auth-forgot">
+          {/* Carries the typed email over, so it need not be typed twice. */}
+          <Link className="linkish" to={FORGOT_PASSWORD_PATH} state={{ email: email.trim() }}>
+            Forgot your password?
+          </Link>
+        </p>
 
         <button type="submit" className="btn btn-primary btn-block" disabled={pending}>
           {pending ? "Signing in…" : "Sign in"}

@@ -260,6 +260,23 @@ export const migrations: Migration[] = [
       `);
     },
   },
+  {
+    version: 4,
+    description: "password_resets (TM09-135)",
+    up(db) {
+      // At most one live reset link per account; asking again replaces it.
+      // Only an HMAC of the link's token is stored (see lib/passwordReset.ts),
+      // and the UNIQUE index is what the reset route looks it up by.
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS password_resets (
+          user_id     TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+          token_hash  TEXT NOT NULL UNIQUE,
+          expires_at  TEXT NOT NULL,
+          sent_at     TEXT NOT NULL
+        );
+      `);
+    },
+  },
 ];
 
 /** The version a fully migrated database reports. */
