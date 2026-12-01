@@ -7,6 +7,8 @@
  * and a real `ApiError` satisfies it.
  */
 
+import { OFFLINE_MESSAGE } from "../lib/apiError.ts";
+
 export type ApiErrorLike = {
   status: number;
   message: string;
@@ -53,7 +55,7 @@ function retryAfterSeconds(err: ApiErrorLike): number | undefined {
   return typeof raw === "number" && Number.isFinite(raw) ? raw : undefined;
 }
 
-function describeWait(seconds: number | undefined): string {
+export function describeWait(seconds: number | undefined): string {
   if (seconds === undefined) return "Too many attempts. Try again shortly.";
   if (seconds < 90) return `Too many attempts. Try again in ${Math.ceil(seconds)} seconds.`;
   return `Too many attempts. Try again in ${Math.ceil(seconds / 60)} minutes.`;
@@ -70,7 +72,7 @@ export function mapAuthError(err: unknown, mode: AuthMode): MappedError {
     // The client turns a fetch that never got a reply into status 0.
     case 0:
       return {
-        formMessage: "Can't reach the server. Check your connection and try again.",
+        formMessage: OFFLINE_MESSAGE,
         fieldErrors,
       };
 

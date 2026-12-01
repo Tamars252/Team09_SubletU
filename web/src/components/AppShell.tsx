@@ -5,7 +5,7 @@ import { useAuth } from "../state/AuthContext.tsx";
 import { BottomNav } from "./BottomNav.tsx";
 import { FilterSheet } from "./FilterSheet.tsx";
 import { IconSliders } from "./Icons.tsx";
-import { HOME_PATH, MESSAGES_PATH } from "../auth/guard.ts";
+import { HOME_PATH, MAP_PATH, MESSAGES_PATH } from "../auth/guard.ts";
 import { startUnreadPoller } from "../lib/messages.ts";
 import type { UnreadPoller } from "../lib/messages.ts";
 import { EMPTY_FILTERS, activeFilterCount } from "../api/types.ts";
@@ -74,7 +74,7 @@ export function AppShell() {
   }, []);
 
   const filterCount = activeFilterCount(filters);
-  const filterable = location.pathname === HOME_PATH;
+  const filterable = location.pathname === HOME_PATH || location.pathname === MAP_PATH;
   // A thread scrolls its own message list and pins the composer to the bottom.
   const inThread = location.pathname.startsWith(`${MESSAGES_PATH}/`);
 

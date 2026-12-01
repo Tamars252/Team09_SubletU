@@ -609,7 +609,9 @@ textarea.input {
   overflow: hidden;
   will-change: transform;
   touch-action: pan-y;
+  overscroll-behavior: contain;
   user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .swipe-card.behind {
@@ -625,6 +627,11 @@ textarea.input {
   background: linear-gradient(135deg, var(--terracotta) 0%, var(--terracotta-light) 55%, var(--blush) 100%);
   background-size: cover;
   background-position: center;
+  /* TM09-123: the photo is the biggest touch target on the card, so it needs
+     the same rule as the card itself or iOS treats a swipe over it as a page
+     gesture. */
+  touch-action: pan-y;
+  -webkit-user-drag: none;
 }
 
 .swipe-photo::after {
@@ -2093,4 +2100,13 @@ a.thread-card {
 .contact-about {
   margin-top: 0;
   font-size: 13px;
+}
+
+/* TM09-138: the one-time code field reads as a code, not a sentence. */
+.field input[inputmode="numeric"] {
+  text-align: center;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: 0.4em;
+  font-variant-numeric: tabular-nums;
 }

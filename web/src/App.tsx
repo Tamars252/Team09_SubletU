@@ -1,21 +1,26 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { AppShell } from "./components/AppShell.tsx";
 import { ProtectedRoute } from "./components/ProtectedRoute.tsx";
+import { RequireVerified } from "./components/RequireVerified.tsx";
 import {
   HOME_PATH,
+  MAP_PATH,
   MESSAGES_PATH,
   POST_PATH,
   REGISTER_PATH,
   SAVED_PATH,
   SIGN_IN_PATH,
+  VERIFY_PATH,
 } from "./auth/guard.ts";
 import { Browse } from "./screens/Browse.tsx";
+import { MapScreen } from "./screens/MapScreen.tsx";
 import { Messages } from "./screens/Messages.tsx";
 import { Post } from "./screens/Post.tsx";
 import { Register } from "./screens/Register.tsx";
 import { Saved } from "./screens/Saved.tsx";
 import { SignIn } from "./screens/SignIn.tsx";
 import { Thread } from "./screens/Thread.tsx";
+import { VerifyEmail } from "./screens/VerifyEmail.tsx";
 
 /**
  * Routes. The auth screens are public; everything else sits behind
@@ -29,9 +34,18 @@ export function App() {
       <Route path={SIGN_IN_PATH} element={<SignIn />} />
       <Route path={REGISTER_PATH} element={<Register />} />
       <Route element={<ProtectedRoute />}>
+        <Route path={VERIFY_PATH} element={<VerifyEmail />} />
         <Route element={<AppShell />}>
           <Route path={HOME_PATH} element={<Browse />} />
-          <Route path={POST_PATH} element={<Post />} />
+          <Route path={MAP_PATH} element={<MapScreen />} />
+          <Route
+            path={POST_PATH}
+            element={
+              <RequireVerified>
+                <Post />
+              </RequireVerified>
+            }
+          />
           <Route path={SAVED_PATH} element={<Saved />} />
           <Route path={MESSAGES_PATH} element={<Messages />} />
           <Route path={`${MESSAGES_PATH}/:id`} element={<Thread />} />
