@@ -12,3 +12,9 @@ server/uploads/
 # Visual Paradigm scratch
 *.vpp.bak*
 ~$*
+
+# Playwright (TM09-141)
+test-results/
+playwright-report/
+blob-report/
+e2e/.auth/
