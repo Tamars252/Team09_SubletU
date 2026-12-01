@@ -52,7 +52,7 @@ export function FilterSheet({ filters, reference, onApply, onClose }: Props) {
   }
 
   return (
-    <>
+    <div className="sheet-layer">
       <div className="sheet-backdrop" onClick={onClose} />
       <div className="sheet" role="dialog" aria-label="Filters">
         <div className="grip" />
@@ -255,6 +255,6 @@ export function FilterSheet({ filters, reference, onApply, onClose }: Props) {
           </button>
         </div>
       </div>
-    </>
+    </div>
   );
 }

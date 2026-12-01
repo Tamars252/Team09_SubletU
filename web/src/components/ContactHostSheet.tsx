@@ -55,7 +55,7 @@ export function ContactHostSheet({ listing, onClose }: { listing: Listing; onClo
   }
 
   return (
-    <>
+    <div className="sheet-layer">
       <div className="sheet-backdrop" onClick={onClose} />
       <form
         className="sheet"
@@ -104,6 +104,6 @@ export function ContactHostSheet({ listing, onClose }: { listing: Listing; onClo
           </button>
         </div>
       </form>
-    </>
+    </div>
   );
 }

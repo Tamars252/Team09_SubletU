@@ -1,6 +1,6 @@
 import { NavLink } from "react-router-dom";
-import { HOME_PATH, MAP_PATH, MESSAGES_PATH, POST_PATH, SAVED_PATH } from "../auth/guard.ts";
-import { IconCards, IconChat, IconHeart, IconMap, IconPlus } from "../components/Icons.tsx";
+import { HOME_PATH, MAP_PATH, MESSAGES_PATH, SAVED_PATH } from "../auth/guard.ts";
+import { IconCards, IconChat, IconHeart, IconMap } from "../components/Icons.tsx";
 import { unreadLabel } from "../lib/messages.ts";
 
 type NavItem = {
@@ -14,12 +14,12 @@ type NavItem = {
 /**
  * The tab bar. Add a screen by adding a row here — nothing else in this file
  * is per-screen. TM09-106 adds Profile; the swipe deck, map and messages
- * screens slot in the same way as their stories land.
+ * screens slot in the same way as their stories land. Post is not a tab: it
+ * is a button in the top bar (TM09-153), where renters looking for it find it.
  */
 export const NAV_ITEMS: NavItem[] = [
   { path: HOME_PATH, label: "Browse", Icon: IconCards },
   { path: MAP_PATH, label: "Map", Icon: IconMap },
-  { path: POST_PATH, label: "Post", Icon: IconPlus },
   { path: SAVED_PATH, label: "Saved", Icon: IconHeart, matchChildren: true },
   { path: MESSAGES_PATH, label: "Messages", Icon: IconChat, matchChildren: true },
 ];
