@@ -49,3 +49,35 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+
+  e2e:
+    name: e2e
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # The browser is ~130MB and the lockfile pins @playwright/test, so the
+      # download only repeats when that pin moves.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      # --with-deps every time: the cache restores the browser, not the system
+      # libraries it needs, and the step is a no-op once both are present.
+      - run: npx playwright install --with-deps chromium
+      - run: npm run typecheck:e2e
+      - run: npm run test:e2e
+        env:
+          CI: true
+      # The trace and the HTML report are the only way to see why a headless
+      # run failed, so keep them when it does.
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
