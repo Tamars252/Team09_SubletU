@@ -30,7 +30,7 @@ Open **<http://localhost:5173>** and sign in with a demo account:
 | Account | Password | Use it to |
 | --- | --- | --- |
 | `demo@syr.edu` | `sublet123` | browse, swipe and save as a renter |
-| `amansour@example.edu` | `sublet123` | manage listings as a host |
+| `amansour@example.edu` | `sublet123` | see the app as a host who owns 3 of the listings (editing them is API-only, see [Known limits](#known-limits)) |
 
 What those commands do:
 
@@ -66,6 +66,9 @@ All run from the repository root.
 | `npm run db:migrate` | Apply pending schema migrations and report what ran |
 | `npm run db:reset` | Delete the database and build a fresh seeded one. Refuses in production |
 | `npm test` | Server and web test suites (`node:test`, no extra framework) |
+| `npm run test:unit` | Only the server's domain and lib tests, for a fast loop |
+| `npm run test:e2e` | End-to-end suite in Chromium (Playwright). Needs ports 4000 and 5173 free |
+| `npm run typecheck:e2e` | `tsc` over the end-to-end suite |
 | `npm run typecheck` | `tsc --noEmit` in both workspaces |
 | `npm run build` | Production bundle of the web app into `web/dist` |
 | `npm start` | API only. Also serves `web/dist` on :4000 if it has been built |
@@ -92,10 +95,12 @@ Team09_SubletU/
 │   ├── src/lib/             each screen's logic, kept free of React so it can be tested
 │   ├── src/api/             the typed client every screen goes through
 │   └── test/                web tests
+├── e2e/                     Playwright journeys: sign-up, sign-in and its guards, browse and save, posting
 ├── docs/                    requirements, API contract, ERD, ADRs, usability findings
 ├── classDiagram.vpp         Visual Paradigm model: the class diagram
 ├── UseCase.vpp              Visual Paradigm model: use cases and CRC cards
-└── Class Diagram1.pdf       PDF export of the class diagram
+├── Class Diagram1.pdf       PDF export of the class diagram
+└── CONTRIBUTING.md          setup, branching, commits and pull requests
 ```
 
 A request goes **browser → Vite dev server → Express route → domain class → SQLite**.
@@ -173,7 +178,8 @@ filter parameters are in **[docs/api-contract.md](docs/api-contract.md)**.
 
 | Area | Routes |
 | --- | --- |
-| Auth | `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `PATCH /auth/me`, `POST /auth/password` |
+| Auth | `POST /auth/register`, `POST /auth/verify`, `POST /auth/verify/resend`, `POST /auth/login`, `GET /auth/me`, `PATCH /auth/me`, `POST /auth/password`, `POST /auth/password/forgot`, `POST /auth/password/reset` |
+| Microsoft sign-in | `GET /auth/sso/config`, `GET /auth/sso/start`, `GET /auth/sso/callback`, `POST /auth/sso/exchange` |
 | Listings | `GET /listings`, `GET /listings/deck`, `GET /listings/mine`, `GET /listings/:id`, `POST /listings`, `PATCH /listings/:id`, `DELETE /listings/:id`, `POST /listings/:id/photos`, `DELETE /listings/:id/photos/:photoId` |
 | Swipes | `POST /swipes`, `POST /swipes/undo`, `DELETE /swipes`, `GET /swipes/stats` |
 | Saved | `GET /saved`, `POST /saved`, `DELETE /saved/:listingId` |
@@ -196,9 +202,15 @@ To change a setting, copy `server/.env.example` to `server/.env` and edit it.
 | `MAX_PHOTO_BYTES` | `6291456` (6 MB) | Largest photo the server accepts |
 | `NOMINATIM_URL` | OpenStreetMap's public server | Geocoder |
 | `NOMINATIM_USER_AGENT` | project string | Required by Nominatim's usage policy |
+| `APP_URL` | `http://localhost:5173` | Where the web app is served. Microsoft sign-in returns there, and password-reset emails link to it |
+| `SSO_DEV_MODE` | `true`, except in production | Skips Microsoft and signs in any allowed address, for local work ([SSO-SETUP.md](docs/SSO-SETUP.md)) |
+| `SSO_ALLOWED_DOMAINS` | `syr.edu` | Comma-separated email domains Microsoft sign-in accepts |
+| `MS_TENANT_ID`, `MS_CLIENT_ID`, `MS_CLIENT_SECRET` | empty | The Microsoft Entra app registration for real sign-in |
+| `MS_REDIRECT_URI` | `APP_URL` + `/api/auth/sso/callback` | Must match the redirect URI in the app registration |
 
 With `NODE_ENV=production`, the server refuses to start while either secret still has
-its development default.
+its development default, while `SSO_DEV_MODE` is on, or without the three `MS_` values.
+It also has no way to send email there yet (see [Known limits](#known-limits)).
 
 ## Tests
 
@@ -206,10 +218,21 @@ its development default.
 npm run typecheck && npm test
 ```
 
-Both suites use Node's built-in test runner, so there is no test framework to install.
-Server tests run each file against its own throwaway database
+The server and web suites use Node's built-in test runner, so there is no test framework
+to install. Server tests run each file against its own throwaway database
 (`server/test/helpers/env.ts`) and drive the real Express app over a socket. Web tests
-cover the logic in `web/src/lib/`.
+cover the logic in `web/src/lib/` and `web/src/auth/`.
+
+The end-to-end suite drives the real app in Chromium with Playwright. Download the
+browser once with `npx playwright install chromium`, stop `npm run dev`, then:
+
+```bash
+npm run typecheck:e2e && npm run test:e2e
+```
+
+CI runs all of it on every pull request. More in
+[domain-unit-tests.md](docs/testing/domain-unit-tests.md) and
+[e2e.md](docs/testing/e2e.md).
 
 ## Documentation
 
@@ -225,11 +248,86 @@ cover the logic in `web/src/lib/`.
 | [usability-findings.md](docs/usability-findings.md) | What prototype testing found, and what changed because of it |
 | [style-guide.md](docs/style-guide.md) | Colours, type and components |
 | [auth-screens.md](docs/auth-screens.md), [saved-screen.md](docs/saved-screen.md) | Notes on individual screens |
+| [email-verification.md](docs/email-verification.md), [password-reset.md](docs/password-reset.md) | How the six-digit code and the reset link work, and their limits |
+| [SSO-SETUP.md](docs/SSO-SETUP.md) | Microsoft sign-in: dev mode and the Entra app registration |
+| [domain-unit-tests.md](docs/testing/domain-unit-tests.md), [e2e.md](docs/testing/e2e.md) | The test suites: what they cover and how to run them |
 | [sample-listings.md](docs/sample-listings.md) | The seed data, generated by `npm run docs:sample` |
 | [jira-setup.md](docs/jira-setup.md) | How the Jira board and its evidence rule work |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Setup, branching, commit messages and pull requests |
+
+## Known limits
+
+What SubletU does not do yet, or does only in development. Each item says where the gap
+is, so whoever picks it up knows where to start.
+
+### Not built yet
+
+- **No listing detail screen, and hosts cannot manage their listings in the app.** The API
+  has `GET /listings/:id`, `GET /listings/mine`, `PATCH` and `DELETE /listings/:id`, and
+  the web client wraps them (`listing()`, `myListings()`, `updateListing()` and
+  `deleteListing()` in `web/src/api/client.ts`), but no screen calls them. A host can post
+  a listing; editing or removing it means calling the API.
+- **Reports are stored but never reviewed.** `POST /reports` saves each one with status
+  `open`, and nothing in the app or the API lists or resolves them.
+- **Host ratings are seed data, and nothing shows them.** The API returns each host's
+  `rating` and `reviewCount` from the seed, but there is no way to leave a review and no
+  screen displays them.
+- **No account deletion.** There is no endpoint for it. Adding one needs its own
+  soft-delete decision, because deleting a user cascades to their listings and to the
+  reports against them ([ERD.md](docs/ERD.md)).
+- **Display settings are never used.** `GET` and `PUT /settings` work, and
+  `ScreenSettings` encrypts them, but no screen reads or saves them (the `LoadSettings()`
+  gap in the class table).
+- **Messages are not live.** The Messages tab badge checks for unread messages every
+  20 seconds (`web/src/components/AppShell.tsx`), but an open conversation loads once: a
+  reply appears only after leaving it and coming back.
+
+### Development only, for now
+
+- **No email in production.** No mail transport is installed. In development each email
+  is printed to the server's console; with `NODE_ENV=production`, `sendMail()` refuses
+  (`server/src/lib/mailer.ts`). So in production a new password account never gets its
+  verification code and cannot post or message, and "Forgot your password?" sends
+  nothing. Microsoft accounts are not affected: signing in verifies them. The fix is to
+  install a real sender with `setMailTransport()` at startup.
+- **Production needs a Microsoft app registration.** The server will not start in
+  production with `SSO_DEV_MODE` on or without the three `MS_` values
+  ([SSO-SETUP.md](docs/SSO-SETUP.md)).
+- **One server process, one disk.** The database is a single SQLite file, photos are
+  written to `UPLOAD_DIR` on the local disk, and the rate limits, Microsoft sign-in
+  hand-offs and the reset-email cooldown live in memory (`server/src/lib/rateLimit.ts`,
+  `sso.ts` and `passwordReset.ts`). A second instance would share none of them, a host
+  whose disk is wiped on restart loses the data, and any restart resets the rate limits.
+- **OpenStreetMap's free servers.** Addresses are geocoded by the public Nominatim server
+  (one request a second, by its usage policy) and map tiles come from
+  `tile.openstreetmap.org` (`server/src/lib/geocode.ts`, `web/src/lib/map.ts`). That suits
+  a class project, but both usage policies rule out real traffic, so a deployment needs
+  its own servers or a paid provider.
+
+### Security trade-offs
+
+- **The session token is kept in `localStorage`** (`web/src/api/client.ts`), where any
+  script on the page can read it, so a cross-site scripting bug would expose it. Signing
+  out only forgets the token in that browser. It stays valid for its 30 days
+  (`JWT_TTL_HOURS`) unless the password is changed or reset, which ends every session of
+  that account.
+- **The password blocklist is built in.** It rejects 128 common passwords and predictable
+  patterns (`server/src/lib/passwordPolicy.ts`), but does not check passwords against
+  lists from real breaches.
+
+### Scale and rough edges
+
+- **`GET /listings` loads every match, then pages in memory**
+  (`server/src/routes/listings.ts`). That is instant with 24 listings, and would slow down
+  with thousands.
+- **Search treats `%` and `_` as wildcards.** The search text goes into a SQL `LIKE`
+  unescaped (`ListingData.filterData()`), so a search containing either matches too much.
+- **The end-to-end tests run in desktop Chromium only** (`playwright.config.ts`). Safari,
+  Firefox and phone browsers are not tested automatically.
 
 ## Contributing
 
-Work on a branch and open a pull request into `main`. Run
-`npm run typecheck && npm test` before pushing, and link the pull request in the Jira
-story's final worklog ([jira-setup.md](docs/jira-setup.md)).
+Work on a branch named for the Jira story, commit as `TM09-123: what changed`, run
+`npm run typecheck && npm test`, and open a pull request into `main`. The full guide,
+covering setup, branch names, commit messages, review and merging, is
+**[CONTRIBUTING.md](CONTRIBUTING.md)**.

@@ -26,7 +26,8 @@ Password-less accounts store `sso$none` in `password_hash`, which no password ve
 2. Redirect URI (Web): `https://yourdomain.com/api/auth/sso/callback`. For local testing against
    real Microsoft also add `http://localhost:5173/api/auth/sso/callback`.
 3. Certificates & secrets: create a client secret.
-4. Put the tenant ID, client ID and secret in `server/.env` (see `docs/DEPLOYMENT.md` section 3).
+4. Put the tenant ID, client ID and secret in `server/.env` as `MS_TENANT_ID`, `MS_CLIENT_ID` and
+   `MS_CLIENT_SECRET` (all listed in `server/.env.example` and the README's Configuration table).
 
 Needs an admin at Syracuse to create or consent to the registration. Until then, use dev mode.
 
