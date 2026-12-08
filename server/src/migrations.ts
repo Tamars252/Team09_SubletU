@@ -27,7 +27,8 @@ import type { DatabaseSync } from "node:sqlite";
  * two drift apart. Fix a shipped migration with another migration.
  *
  * `assertMigrationOrder()` below enforces the append-only part: the list has
- * to start at 1 and climb, with no repeats. See docs/data/migrations.md.
+ * to start at 1 and climb, with no repeats. See "The order guard" in
+ * docs/database-schema.md.
  */
 export type Migration = {
   version: number;

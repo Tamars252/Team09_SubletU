@@ -38,6 +38,8 @@ The schema is an ordered list of migrations in
 |---|---|
 | 1 | Baseline schema — 14 tables, 9 indexes |
 | 2 | `users.token_version` (adds the column when an older database is missing it) |
+| 3 | `email_verifications` (TM09-138) |
+| 4 | `password_resets` (TM09-135) |
 
 `runMigrations(db)` applies every migration above the database's
 `user_version`, oldest first. Each one runs in its own transaction **together
@@ -67,6 +69,38 @@ all its tables already present. Every statement in migration 1 is
    already there.
 4. Run `npm run db:migrate` and add a case to
    `server/test/data/migrations.test.ts`.
+
+### The order guard
+
+The list is append-only, and `assertMigrationOrder(list)` in `migrations.ts`
+is what holds you to it. It must start at version 1 and every version after
+that must be strictly greater than the one before — no duplicates, no going
+backwards. Gaps are fine: 1, 2, 5 still applies each entry exactly once.
+
+The guard exists because the runner decides what is pending by comparing each
+version against the version the database is already on, and a list that
+breaks that comparison does not fail — it quietly does the wrong thing:
+
+- **A duplicate version.** The first entry commits and bumps `user_version`
+  past the second, so the second is skipped on that run and on every run
+  after. The migration never applies, anywhere, and nothing says so. Two
+  people appending `version: 5` on separate branches is the usual way in.
+- **A version that goes backwards.** It is never greater than the version
+  already applied, so it is skipped forever — same silent outcome.
+- **A list that does not start at 1.** A fresh database is on version 0 and
+  would jump straight to the first entry's version, recording the ones it
+  skipped as applied.
+
+`runMigrations()` calls the guard before it opens the first transaction, so a
+bad list throws with `user_version` and the schema exactly as they were —
+nothing half-applied to clean up. `migrations.ts` also runs the guard over its
+own shipped list at import time, which means a bad append fails on the first
+test that touches the module rather than on somebody's database.
+
+`server/test/data/migrations.test.ts` is what enforces this in CI: it checks
+that the shipped list passes, that a duplicate, a backwards step, an empty
+list and a list starting at 2 each throw, and that the runner leaves
+`user_version` untouched when it is handed one.
 
 ### Commands
 
@@ -372,7 +406,7 @@ long `IN` list into statements SQLite will accept — neither touches a value.
 
 | File | Tests | Covers |
 |---|---|---|
-| `server/test/data/migrations.test.ts` | 12 | Fresh database reaches the latest version with all 14 tables and 9 indexes; a pre-runner database is adopted and gains `token_version`; a second run applies nothing; a failing migration rolls back, leaves `user_version` alone and is retried next run. |
+| `server/test/data/migrations.test.ts` | 21 | Fresh database reaches the latest version with all 14 tables and 9 indexes; a pre-runner database is adopted and gains `token_version`; a second run applies nothing; a failing migration rolls back, leaves `user_version` alone and is retried next run; the order guard rejects a duplicate, a backwards step, an empty list and a list starting at 2, and the runner applies none of a bad list. |
 | `server/test/data/transaction.test.ts` | 13 | Nested success, inner failure caught by the outer, outer failure, three-deep nesting, depth restored after a throw. |
 | `server/test/domain/listingData.test.ts` | 23 | `validateData()` cascade, `sortData()`, `filterData()` including the availability overlap and a SQL payload in `q`. |
 | `server/test/domain/listingManager.test.ts` | 20 | Every documented filter, the deck exclusions, owner-only edit and delete, the `state` in the result, and that a removed listing cannot be edited or reactivated. |
