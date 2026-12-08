@@ -77,5 +77,11 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"], storageState: "e2e/.auth/demo.json" },
       dependencies: ["setup"],
     },
+    // TM09-150 AC2: the same specs on a phone-sized viewport.
+    {
+      name: "mobile-chrome",
+      use: { ...devices["Pixel 7"], storageState: "e2e/.auth/demo.json" },
+      dependencies: ["setup"],
+    },
   ],
 });
