@@ -9,6 +9,9 @@
  *   4. A migration that throws takes its own statements and the version bump
  *      down with it.
  *
+ * TM09-214 adds a fifth: the list itself has to be in order before any of it
+ * is applied.
+ *
  * Opens its own throwaway databases rather than going through src/db.ts: that
  * module migrates at import time, which is exactly what is under test here.
  */
@@ -19,7 +22,13 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { after, describe, it } from "node:test";
 import type { Migration } from "../../src/migrations.ts";
-import { LATEST_VERSION, migrations, runMigrations, schemaVersion } from "../../src/migrations.ts";
+import {
+  assertMigrationOrder,
+  LATEST_VERSION,
+  migrations,
+  runMigrations,
+  schemaVersion,
+} from "../../src/migrations.ts";
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "subletu-migrations-"));
 const open: DatabaseSync[] = [];
@@ -291,5 +300,78 @@ describe("runMigrations: a migration that throws", () => {
     assert.equal(result.from, LATEST_VERSION);
     assert.equal(result.to, LATEST_VERSION + 1);
     assert.ok(tableNames(db).includes("halfway"));
+  });
+});
+
+describe("assertMigrationOrder", () => {
+  /** A placeholder entry; the guard only ever looks at `version`. */
+  function at(version: number): Migration {
+    return { version, description: `migration ${version}`, up() {} };
+  }
+
+  it("accepts the list the server actually ships", () => {
+    assert.doesNotThrow(() => assertMigrationOrder(migrations));
+  });
+
+  it("rejects a duplicate version", () => {
+    // The second entry would never run: the first one bumps user_version past
+    // it, so the runner skips it on this pass and every pass after.
+    assert.throws(() => assertMigrationOrder([at(1), at(2), at(2), at(3)]), {
+      message: /duplicate migration version 2 at index 2/,
+    });
+  });
+
+  it("rejects versions that go backwards", () => {
+    assert.throws(() => assertMigrationOrder([at(1), at(3), at(2)]), {
+      message: /must ascend: version 2 at index 2 .* comes after version 3/,
+    });
+  });
+
+  it("rejects a list that does not start at 1", () => {
+    // A fresh database is on version 0, so this would record version 2 as
+    // applied without migration 1 ever having run.
+    assert.throws(() => assertMigrationOrder([at(2), at(3)]), {
+      message: /must start at version 1, but starts at 2/,
+    });
+  });
+
+  it("rejects an empty list", () => {
+    assert.throws(() => assertMigrationOrder([]), { message: /empty/ });
+  });
+
+  it("allows a gap, which still applies every entry once in order", () => {
+    assert.doesNotThrow(() => assertMigrationOrder([at(1), at(2), at(5)]));
+  });
+});
+
+describe("runMigrations: a list that is out of order", () => {
+  /** The real list with its last entry repeated — an append gone wrong. */
+  const withDuplicate: Migration[] = [...migrations, migrations[migrations.length - 1]];
+
+  it("throws before applying anything", () => {
+    const db = emptyDatabase();
+
+    assert.throws(() => runMigrations(db, withDuplicate), /duplicate migration version/);
+  });
+
+  it("leaves user_version where it found it", () => {
+    const db = emptyDatabase();
+    assert.equal(schemaVersion(db), 0);
+
+    assert.throws(() => runMigrations(db, withDuplicate));
+
+    assert.equal(schemaVersion(db), 0);
+    assert.deepEqual(tableNames(db), []);
+  });
+
+  it("leaves an already migrated database untouched", () => {
+    const db = emptyDatabase();
+    runMigrations(db);
+    const tablesBefore = tableNames(db);
+
+    assert.throws(() => runMigrations(db, withDuplicate));
+
+    assert.equal(schemaVersion(db), LATEST_VERSION);
+    assert.deepEqual(tableNames(db), tablesBefore);
   });
 });
