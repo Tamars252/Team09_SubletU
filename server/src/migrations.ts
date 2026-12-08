@@ -25,6 +25,9 @@ import type { DatabaseSync } from "node:sqlite";
  * that has shipped** — a database that already ran it will not run it again,
  * so an edit only ever applies to databases that have not seen it yet, and the
  * two drift apart. Fix a shipped migration with another migration.
+ *
+ * `assertMigrationOrder()` below enforces the append-only part: the list has
+ * to start at 1 and climb, with no repeats. See docs/data/migrations.md.
  */
 export type Migration = {
   version: number;
@@ -279,6 +282,58 @@ export const migrations: Migration[] = [
   },
 ];
 
+/**
+ * Fails on a migration list that cannot be applied in order.
+ *
+ * The runner decides what is pending by comparing each version against the
+ * version the database is already on, which makes the shape of the list
+ * load-bearing in a way nothing else checks. A duplicate version means the
+ * second entry is skipped the moment the first one commits. A version that
+ * goes backwards is never greater than `current`, so it is skipped forever. A
+ * list that does not start at 1 leaves a fresh database jumping straight to a
+ * later version with the earlier ones recorded as applied. None of that
+ * throws on its own — the runner just quietly does the wrong thing and the
+ * database ends up claiming a schema it does not have.
+ *
+ * Gaps are allowed: 1, 2, 5 still applies every entry exactly once in order.
+ * Only duplicates and backwards steps are a problem.
+ *
+ * @throws Error describing the first entry that breaks the order.
+ */
+export function assertMigrationOrder(list: Migration[]): void {
+  if (list.length === 0) {
+    throw new Error("migration list is empty: it must start at version 1");
+  }
+
+  const first = list[0].version;
+  if (first !== 1) {
+    throw new Error(
+      `migration list must start at version 1, but starts at ${first} ("${list[0].description}")`,
+    );
+  }
+
+  for (let i = 1; i < list.length; i++) {
+    const previous = list[i - 1].version;
+    const current = list[i].version;
+    if (current === previous) {
+      throw new Error(
+        `duplicate migration version ${current} at index ${i} ("${list[i].description}")`,
+      );
+    }
+    if (current < previous) {
+      throw new Error(
+        `migration versions must ascend: version ${current} at index ${i} ` +
+          `("${list[i].description}") comes after version ${previous}`,
+      );
+    }
+  }
+}
+
+// The list shipped above has to satisfy its own rule. Checking it here means a
+// bad append fails at import time — on the first test that touches this
+// module, long before anything opens a real database.
+assertMigrationOrder(migrations);
+
 /** The version a fully migrated database reports. */
 export const LATEST_VERSION = migrations[migrations.length - 1].version;
 
@@ -305,8 +360,14 @@ export type MigrationResult = {
  *
  * `list` is a parameter so the tests can drive a failing migration through the
  * real code path; callers pass nothing.
+ *
+ * The list's order is checked before the first transaction opens, so a list
+ * the runner could not apply correctly throws with `user_version` and the
+ * schema exactly as they were.
  */
 export function runMigrations(db: DatabaseSync, list: Migration[] = migrations): MigrationResult {
+  assertMigrationOrder(list);
+
   const from = schemaVersion(db);
   const applied: Array<{ version: number; description: string }> = [];
   let current = from;
