@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          # Node 22.6+ runs the server's TypeScript directly (see "engines" in
+          # Node 22.18+ runs the server's TypeScript directly (see "engines" in
           # package.json); keep the two in step.
           node-version: 24
           cache: npm
