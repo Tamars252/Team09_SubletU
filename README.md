@@ -230,9 +230,25 @@ browser once with `npx playwright install chromium`, stop `npm run dev`, then:
 npm run typecheck:e2e && npm run test:e2e
 ```
 
-CI runs all of it on every pull request. More in
+CI runs all of it on every pull request (see [CI](#ci)). More in
 [domain-unit-tests.md](docs/testing/domain-unit-tests.md) and
 [e2e.md](docs/testing/e2e.md).
+
+## CI
+
+`.github/workflows/ci.yml` runs four jobs on `ubuntu-latest`, on every push to `main` and
+every pull request into it: **typecheck**, **test**, **build** and **e2e**. Each starts
+from a clean `npm ci`. A new push to a pull request cancels the run still in flight, so
+only the latest commit's result counts.
+
+The **e2e** job caches the Chromium download, keyed on `package-lock.json`, so the browser
+is only fetched when the pinned `@playwright/test` version moves. It runs
+`npm run typecheck:e2e` and then `npm run test:e2e` with `CI=true`, which turns on
+`forbidOnly` — a stray `test.only` fails the build instead of silently skipping the rest.
+Because nothing passes `--project`, the suite runs at both viewports. When the job fails
+it uploads the Playwright HTML report as an artifact and keeps it for seven days; that
+report is the only way to see which viewport broke and what the page looked like when it
+did.
 
 ## Documentation
 
