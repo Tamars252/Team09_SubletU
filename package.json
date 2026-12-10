@@ -18,6 +18,8 @@
     "start": "npm run start --workspace server",
     "test": "npm run test --workspace server && npm run test --workspace web",
     "test:e2e": "playwright test",
+    "test:e2e:desktop": "playwright test --project=chromium",
+    "test:e2e:mobile": "playwright test --project=mobile-chrome",
     "test:unit": "npm run test:unit --workspace server",
     "typecheck": "npm run typecheck --workspace server && npm run typecheck --workspace web",
     "typecheck:e2e": "tsc -p e2e",

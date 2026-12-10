@@ -156,7 +156,7 @@ again on every push to `main`:
 | `typecheck` | `npm run typecheck` |
 | `test` | `npm test` |
 | `build` | `npm run build` |
-| `e2e` | `npm run typecheck:e2e` and `npm run test:e2e`, in Chromium |
+| `e2e` | `npm run typecheck:e2e` and `npm run test:e2e`, at both the desktop (Desktop Chrome) and mobile (Pixel 7) viewports |
 
 A new push cancels the run already in progress for the same branch. When `e2e` fails,
 the run keeps a `playwright-report` artifact for 7 days: download it from the run's
